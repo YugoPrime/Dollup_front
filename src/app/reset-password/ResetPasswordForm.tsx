@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { clientSdk } from "@/lib/cart-client";
+import { takeReviewReturn } from "@/lib/review-return";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -41,7 +42,11 @@ export function ResetPasswordForm() {
         token,
       );
       setDone(true);
-      setTimeout(() => router.replace("/login"), 2000);
+      // Started from "Forgot password?" on a review link (same browser, under
+      // 2 hours ago): sign in, then land back on the review.
+      const back = takeReviewReturn();
+      const next = back ? `/login?redirect=${encodeURIComponent(back)}` : "/login";
+      setTimeout(() => router.replace(next), 2000);
     } catch (err) {
       const msg =
         err instanceof Error && err.message

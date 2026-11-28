@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
+import { withoutReviewToken } from "@/lib/review-return";
 
 // Newsletter subscribe endpoint. Two side-effects on success:
 //   1. Create a Resend contact (POST /contacts in the new API — Audiences are
@@ -214,7 +215,8 @@ async function fireMetaCapiLead(req: NextRequest, email: string) {
     event_id: `dub-newsletter-${emailHash.slice(0, 16)}-${Math.floor(
       Date.now() / 3_600_000,
     )}`,
-    event_source_url: referer,
+    // The footer form also sits on review links; Meta never gets the token.
+    event_source_url: withoutReviewToken(referer),
     action_source: "website",
     user_data: userData,
     custom_data: {

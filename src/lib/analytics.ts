@@ -11,6 +11,8 @@ declare global {
     dataLayer?: Record<string, unknown>[];
     gtag?: (...args: unknown[]) => void;
     fbq?: (...args: unknown[]) => void;
+    /** Set by TagManager's head script when the page was opened on a review link. */
+    __dubNoTrack?: boolean;
   }
 }
 

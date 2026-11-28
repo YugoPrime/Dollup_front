@@ -62,18 +62,25 @@ export async function resizeToJpeg(file: File, maxPx = 1600): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new PhotoDecodeError();
-  // A transparent PNG would turn black as a JPEG.
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(img, 0, 0, w, h);
-  let blob = await canvasToJpeg(canvas, QUALITIES[0]);
-  for (const q of QUALITIES.slice(1)) {
-    if (blob.size <= MAX_UPLOAD_BYTES) break;
-    blob = await canvasToJpeg(canvas, q);
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new PhotoDecodeError();
+    // A transparent PNG would turn black as a JPEG.
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    let blob = await canvasToJpeg(canvas, QUALITIES[0]);
+    for (const q of QUALITIES.slice(1)) {
+      if (blob.size <= MAX_UPLOAD_BYTES) break;
+      blob = await canvasToJpeg(canvas, q);
+    }
+    return blob;
+  } finally {
+    // iOS Safari caps total canvas memory per page and frees it late; a
+    // zero-size canvas releases its pixels now (several photos in a row).
+    canvas.width = 0;
+    canvas.height = 0;
   }
-  return blob;
 }
 
 /** Base64 of the blob's bytes, without the data: prefix. */

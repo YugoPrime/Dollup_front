@@ -7,6 +7,8 @@ export type ReviewKind = "photo" | "words" | "private";
 
 export const REVIEW_MIN_WORDS = 15;
 export const REVIEW_MAX_PHOTOS = 5;
+/** Longest review the backend takes (after trimming). */
+export const REVIEW_MAX_WORDS = 2000;
 export const REVIEW_PHOTO_POINTS = 25;
 /** Words points in a photo order. */
 export const REVIEW_WORDS_POINTS_WITH_PHOTOS = 25;
@@ -46,6 +48,13 @@ export function pointsLine(
     pending,
     text: parts.length ? parts.join(" · ") : "Add a photo or a few words to earn points",
   };
+}
+
+/** The backend's caps, checked before sending; same messages as the backend. */
+export function reviewCapError(photoCount: number, wordsLength: number): string | null {
+  if (photoCount > REVIEW_MAX_PHOTOS) return `You can add up to ${REVIEW_MAX_PHOTOS} photos.`;
+  if (wordsLength > REVIEW_MAX_WORDS) return `Please keep your review under ${REVIEW_MAX_WORDS} characters.`;
+  return null;
 }
 
 export type SubmitStep = "register" | "login" | "upload" | "submit";

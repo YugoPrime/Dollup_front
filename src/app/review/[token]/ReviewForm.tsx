@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { login, logout, refreshCustomer, register, useCustomer } from "@/lib/auth-client";
-import { authErrorKind } from "@/lib/auth-errors";
+import { login, logout, refreshCustomer, register, requestPasswordReset, useCustomer } from "@/lib/auth-client";
+import { authErrorKind, isProfileMissingError } from "@/lib/auth-errors";
 import { balanceLine, formatInt } from "@/lib/loyalty-rules";
 import {
   submitReview,
@@ -14,11 +14,13 @@ import {
   type SubmitResult,
 } from "@/lib/review-client";
 import { resizeToJpeg } from "@/lib/review-photo";
+import { saveReviewReturn } from "@/lib/review-return";
 import {
   pointsLine,
   REVIEW_MAX_PHOTOS,
   REVIEW_MIN_WORDS,
   REVIEW_PHOTO_POINTS,
+  reviewCapError,
   submitPlan,
   wordsPoints,
   type ReviewKind,
@@ -31,9 +33,9 @@ import {
 
 const SHARE_CONSENT_LINE: Record<ReviewKind, string> = {
   photo:
-    "By sending your review, you agree that Doll Up can show your photos and words, with your first name, on our website and Instagram. Changed your mind? Message us and we'll take it down.",
+    "By sending your review, you agree that Doll Up can show your photos and words, with your first name and last initial, on our website and Instagram. Changed your mind? Message us and we'll take it down.",
   words:
-    "By sending your review, you agree that Doll Up can show your words, with your first name, on our website and Instagram. Changed your mind? Message us and we'll take it down.",
+    "By sending your review, you agree that Doll Up can show your words, with your first name and last initial, on our website and Instagram. Changed your mind? Message us and we'll take it down.",
   private:
     'By sending your review, you agree that Doll Up can show your words on our website and Instagram as "Verified buyer". Changed your mind? Message us and we\'ll take it down.',
 };
@@ -43,6 +45,10 @@ const PHOTO_DECODE_ERROR = "Please choose a JPG or PNG photo.";
 const ACCOUNT_EXISTS_NOTICE = "You already have an account with this email. Welcome back, enter your password.";
 const ALREADY_IN = "This review is already in";
 const EXPIRED_PREFIX = "This link has expired";
+const GOOGLE_ACCOUNT_ERROR =
+  "This email is linked to Google sign-in. Log in with Google on dollupboutique.com, then open this link again.";
+const RESET_SENT = "Check your email for a link to set a new password, then come back to this page and log in.";
+const RESET_NEEDS_EMAIL = 'Type your email above, then tap "Forgot password?" again.';
 
 export type ReviewContact = { instagramUrl: string; whatsappUrl: string };
 
@@ -59,6 +65,7 @@ type ProductItem = Extract<PublicItem, { type: "product" }>;
 type Photo = { url: string; blob: Blob };
 
 function errorMessage(err: unknown): string {
+  if (isProfileMissingError(err)) return GOOGLE_ACCOUNT_ERROR;
   const status = (err as { status?: number } | null)?.status;
   if (status === 401) return "Please log in again, then send your review.";
   if (err instanceof Error && err.message) {
@@ -97,6 +104,7 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
   const [words, setWords] = useState("");
   const [mode, setMode] = useState<"register" | "login">("register");
   const [notice, setNotice] = useState<string | null>(null);
+  const [reset, setReset] = useState<"idle" | "sending" | "sent">("idle");
   const [firstName, setFirstName] = useState(request.first_name ?? "");
   const [lastName, setLastName] = useState(request.last_name ?? "");
   const [email, setEmail] = useState("");
@@ -177,6 +185,8 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
 
   function validate(): string | null {
     if (Object.keys(preparing).length) return "Your photo is still loading. One moment, then send.";
+    const cap = reviewCapError(photoCount, wordsTrim.length);
+    if (cap) return cap;
     if (wordsTrim && !hasWords) return `Please write at least ${REVIEW_MIN_WORDS} characters.`;
     if (request.kind === "photo") {
       if (!hasWords && photoCount === 0) return "Add a photo of you wearing it, or write a few words.";
@@ -281,6 +291,29 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
     setNotice(null);
   }
 
+  // "Forgot password?": the reset email goes to the email she typed and this
+  // page stays open. The review link is remembered (2 h), so /reset-password
+  // sends her back here through /login if she opens the email elsewhere.
+  async function onForgotPassword() {
+    if (sendingRef.current || reset === "sending") return;
+    const clean = email.trim();
+    if (!isEmail(clean)) {
+      setError(RESET_NEEDS_EMAIL);
+      return;
+    }
+    setError(null);
+    saveReviewReturn(window.location.pathname);
+    setReset("sending");
+    try {
+      await requestPasswordReset(clean);
+    } catch (err) {
+      // Same as /forgot-password: say "check your email" either way, so the
+      // page never reveals whether the email has an account.
+      console.warn("resetPassword error:", err);
+    }
+    setReset("sent");
+  }
+
   return {
     request,
     products,
@@ -301,10 +334,13 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
     auth,
     signedIn,
     onLogout,
+    onForgotPassword,
+    reset,
     mode,
     setMode: (m: "register" | "login") => {
       setMode(m);
       setNotice(null);
+      setReset("idle");
     },
     notice,
     firstName,
@@ -422,7 +458,7 @@ function OtherItems({ s, className = "" }: { s: FormState; className?: string })
 }
 
 const FIELD =
-  "w-full rounded-lg border-[1.5px] border-blush-400 bg-white px-3 py-2.5 text-base text-ink outline-none disabled:opacity-60";
+  "w-full rounded-lg border-[1.5px] border-blush-400 bg-white px-3 py-2.5 text-base text-ink outline-none focus:border-coral-500 disabled:opacity-60";
 const LABEL = "mb-1.5 block text-[12px] font-semibold text-ink";
 const LINK =
   "font-semibold text-ink underline decoration-champagne-gold underline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-50";
@@ -491,14 +527,20 @@ function AccountFields({ s }: { s: FormState }) {
         <Field label="Email" type="email" autoComplete="email" value={s.email} onChange={s.setEmail} />
         <Field label="Password" type="password" autoComplete="current-password" value={s.password} onChange={s.setPassword} />
         <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-muted">
-          {/* New tab, so her photos and words stay on this page meanwhile. */}
-          <Link href="/forgot-password" target="_blank" rel="noopener" className={LINK}>
-            Forgot password?
-          </Link>
+          {/* Sends the reset email from here, so this page (her photos and
+              words) stays open; no new tab to lose in an in-app browser. */}
+          <button type="button" onClick={s.onForgotPassword} disabled={s.reset === "sending"} className={LINK}>
+            {s.reset === "sending" ? "Sending…" : "Forgot password?"}
+          </button>
           <button type="button" onClick={() => s.setMode("register")} className={LINK}>
             New here? Create an account
           </button>
         </div>
+        {s.reset === "sent" && (
+          <p role="status" className="rounded-xl border border-champagne-gold/50 bg-champagne-50 px-3.5 py-3 text-[13px] leading-snug text-ink">
+            {RESET_SENT}
+          </p>
+        )}
       </div>
     );
   }
@@ -687,9 +729,9 @@ function ReviewFormView({ s }: { s: FormState }) {
             value={s.words}
             onChange={(e) => s.setWords(e.target.value)}
             rows={4}
-            placeholder="How does it fit? How did you feel wearing it?"
+            placeholder={r.kind === "private" ? "How do you like it?" : "How does it fit? How did you feel wearing it?"}
             aria-label="A few words about your order"
-            className="mt-4 w-full resize-none rounded-xl border-[1.5px] border-blush-400 bg-white px-3.5 py-3 text-base leading-relaxed text-ink outline-none placeholder:text-ink-muted/70 disabled:opacity-60"
+            className="mt-4 w-full resize-none rounded-xl border-[1.5px] border-blush-400 bg-white px-3.5 py-3 text-base leading-relaxed text-ink outline-none placeholder:text-ink-muted/70 focus:border-coral-500 disabled:opacity-60"
           />
           <WordsHint s={s} />
 

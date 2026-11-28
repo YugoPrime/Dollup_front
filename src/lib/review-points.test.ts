@@ -1,5 +1,5 @@
 // Covers the review page's points line and submit steps. Run with `npx tsx src/lib/review-points.test.ts`.
-import { pointsLine, submitPlan } from "./review-points"
+import { pointsLine, reviewCapError, submitPlan } from "./review-points"
 
 let ok = true
 function check(label: string, got: unknown, exp: unknown): void {
@@ -32,6 +32,12 @@ check("signed in skips sign-up", submitPlan({ signedIn: true, mode: "register" }
 check("signed in, login mode", submitPlan({ signedIn: true, mode: "login" }), ["upload", "submit"])
 check("guest, login mode", submitPlan({ signedIn: false, mode: "login" }), ["login", "upload", "submit"])
 check("guest, register mode", submitPlan({ signedIn: false, mode: "register" }), ["register", "upload", "submit"])
+
+// reviewCapError: same limits and messages as the backend
+check("5 photos ok", reviewCapError(5, 100), null)
+check("6 photos", reviewCapError(6, 100), "You can add up to 5 photos.")
+check("2000 chars ok", reviewCapError(1, 2000), null)
+check("2001 chars", reviewCapError(0, 2001), "Please keep your review under 2000 characters.")
 
 if (!ok) process.exit(1)
 console.log("review-points: all checks passed")

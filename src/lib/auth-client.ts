@@ -308,6 +308,12 @@ export async function logout(): Promise<void> {
   publish({ status: "ready", customer: null });
 }
 
+// Same call as /forgot-password. The backend answers success whether or not
+// the email has an account, so callers show "check your email" either way.
+export async function requestPasswordReset(email: string): Promise<void> {
+  await clientSdk.auth.resetPassword("customer", "emailpass", { identifier: email });
+}
+
 export async function refreshCustomer(): Promise<Customer | null> {
   const customer = await fetchCustomer();
   publish({ status: "ready", customer });
