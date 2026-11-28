@@ -102,6 +102,13 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phase, setPhase] = useState<"form" | "sending" | "done" | "used" | "expired">("form");
+  // Mirrors phase === "sending" synchronously, so a second tap in the same
+  // tick, or a stray photo/log-out event, can't slip in while a send runs.
+  const sendingRef = useRef(false);
+  function goPhase(next: typeof phase) {
+    sendingRef.current = next === "sending";
+    setPhase(next);
+  }
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmitResult | null>(null);
 
@@ -140,6 +147,7 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
   }
 
   async function pickPhoto(productId: string, file: File) {
+    if (sendingRef.current) return;
     setFlag(setPhotoErrors, productId, null);
     setFlag(setPreparing, productId, true);
     try {
@@ -156,6 +164,7 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
   }
 
   function removePhoto(productId: string) {
+    if (sendingRef.current) return;
     dropUrl(photos[productId]?.url);
     setFlag(setPhotos, productId, null);
   }
@@ -187,14 +196,14 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (phase === "sending" || auth.status !== "ready") return;
+    if (sendingRef.current || auth.status !== "ready") return;
     const invalid = validate();
     if (invalid) {
       setError(invalid);
       return;
     }
     setError(null);
-    setPhase("sending");
+    goPhase("sending");
     const cleanEmail = email.trim();
     try {
       for (const step of submitPlan({ signedIn, mode })) {
@@ -206,7 +215,7 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
             setMode("login");
             setPassword("");
             setNotice(ACCOUNT_EXISTS_NOTICE);
-            setPhase("form");
+            goPhase("form");
             return;
           }
         } else if (step === "login") {
@@ -215,7 +224,7 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
           } catch (err) {
             if (authErrorKind(err) !== "invalid-credentials") throw err;
             setError("That email and password don't match.");
-            setPhase("form");
+            goPhase("form");
             return;
           }
         } else if (step === "upload") {
@@ -239,19 +248,19 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
             consent_stories: true,
           });
           setResult(res);
-          setPhase("done");
+          goPhase("done");
           window.scrollTo({ top: 0 });
         }
       }
     } catch (err) {
       const msg = errorMessage(err);
       if (msg === ALREADY_IN) {
-        setPhase("used");
+        goPhase("used");
         window.scrollTo({ top: 0 });
         return;
       }
       if (msg.startsWith(EXPIRED_PREFIX)) {
-        setPhase("expired");
+        goPhase("expired");
         window.scrollTo({ top: 0 });
         return;
       }
@@ -261,11 +270,12 @@ function useReviewForm(token: string, request: PublicReviewRequest) {
         await refreshCustomer();
       }
       setError(msg);
-      setPhase("form");
+      goPhase("form");
     }
   }
 
   async function onLogout() {
+    if (sendingRef.current) return;
     await logout();
     setMode("register");
     setNotice(null);
@@ -411,9 +421,11 @@ function OtherItems({ s, className = "" }: { s: FormState; className?: string })
   );
 }
 
-const FIELD = "w-full rounded-lg border-[1.5px] border-blush-400 bg-white px-3 py-2.5 text-base text-ink outline-none";
+const FIELD =
+  "w-full rounded-lg border-[1.5px] border-blush-400 bg-white px-3 py-2.5 text-base text-ink outline-none disabled:opacity-60";
 const LABEL = "mb-1.5 block text-[12px] font-semibold text-ink";
-const LINK = "font-semibold text-ink underline decoration-champagne-gold underline-offset-[3px]";
+const LINK =
+  "font-semibold text-ink underline decoration-champagne-gold underline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-50";
 
 function Field({
   label,
@@ -592,7 +604,7 @@ function StackedCard({ s, product }: { s: FormState; product: ProductItem }) {
             <PhotoInput
               label={`Change the photo for ${product.title}`}
               onPick={(f) => s.pickPhoto(product.product_id, f)}
-              disabled={busy}
+              disabled={busy || s.phase === "sending"}
               className="rounded-full bg-cream px-3.5 py-1.5 text-[12px] font-semibold text-ink"
             >
               {busy ? "Loading…" : "Change photo"}
@@ -600,7 +612,7 @@ function StackedCard({ s, product }: { s: FormState; product: ProductItem }) {
             <button
               type="button"
               onClick={() => s.removePhoto(product.product_id)}
-              className="rounded-full border border-cream/80 px-3.5 py-1.5 text-[12px] font-semibold text-cream"
+              className="rounded-full border border-cream/80 px-3.5 py-1.5 text-[12px] font-semibold text-cream disabled:cursor-not-allowed disabled:opacity-50"
             >
               Remove
             </button>
@@ -610,7 +622,7 @@ function StackedCard({ s, product }: { s: FormState; product: ProductItem }) {
         <PhotoInput
           label={`Add a photo of you wearing ${product.title}`}
           onPick={(f) => s.pickPhoto(product.product_id, f)}
-          disabled={s.photosFull || busy}
+          disabled={s.photosFull || busy || s.phase === "sending"}
           className="mt-4 flex h-[118px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-champagne-gold bg-champagne-50/60 text-center transition-colors duration-300 hover:bg-champagne-50 focus-within:ring-2 focus-within:ring-coral-500/40"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink ring-1 ring-champagne-gold/60">
@@ -642,71 +654,76 @@ function ReviewFormView({ s }: { s: FormState }) {
   return (
     <div className="bg-cream px-4 pb-16 pt-8">
       <form onSubmit={s.onSubmit} noValidate className="mx-auto max-w-[520px]">
-        <Kicker />
-        <h1 className="mt-3 font-display text-[31px] leading-[1.1] text-ink">
-          {greetingName(r)}how do you like your <em className="italic text-coral-500">order #{r.display_id}?</em>
-        </h1>
-        <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">{intro}</p>
-        <GoldRule className="my-7" />
+        {/* Locked while sending: what she sees is what gets sent. A disabled
+            fieldset disables every input, textarea and button inside it,
+            including the label-wrapped file inputs and "Log out". */}
+        <fieldset disabled={sending} aria-busy={sending} className="m-0 min-w-0 border-0 p-0">
+          <Kicker />
+          <h1 className="mt-3 font-display text-[31px] leading-[1.1] text-ink">
+            {greetingName(r)}how do you like your <em className="italic text-coral-500">order #{r.display_id}?</em>
+          </h1>
+          <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">{intro}</p>
+          <GoldRule className="my-7" />
 
-        {s.products.length > 0 && (
-          <>
-            <SectionHead index={next()} title="Your pieces" aside={`+${REVIEW_PHOTO_POINTS} per photo`} />
-            <div className="mt-4 space-y-4">
-              {s.products.map((p) => (
-                <StackedCard key={p.product_id} s={s} product={p} />
-              ))}
+          {s.products.length > 0 && (
+            <>
+              <SectionHead index={next()} title="Your pieces" aside={`+${REVIEW_PHOTO_POINTS} per photo`} />
+              <div className="mt-4 space-y-4">
+                {s.products.map((p) => (
+                  <StackedCard key={p.product_id} s={s} product={p} />
+                ))}
+              </div>
+            </>
+          )}
+          <OtherItems s={s} className={s.products.length ? "mt-3" : "mb-6"} />
+
+          <SectionHead
+            index={next()}
+            title="A few words"
+            aside={`+${wordsPoints(r.kind)}`}
+            className={s.products.length ? "mt-10" : ""}
+          />
+          <textarea
+            value={s.words}
+            onChange={(e) => s.setWords(e.target.value)}
+            rows={4}
+            placeholder="How does it fit? How did you feel wearing it?"
+            aria-label="A few words about your order"
+            className="mt-4 w-full resize-none rounded-xl border-[1.5px] border-blush-400 bg-white px-3.5 py-3 text-base leading-relaxed text-ink outline-none placeholder:text-ink-muted/70 disabled:opacity-60"
+          />
+          <WordsHint s={s} />
+
+          <div className="mt-6 flex items-start gap-3 rounded-xl border border-champagne-gold/50 bg-champagne-50 px-4 py-3.5" aria-live="polite">
+            <span aria-hidden className="mt-0.5 font-display text-[18px] leading-none text-champagne-bronze">✦</span>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-champagne-bronze">Your points</p>
+              <p className="mt-1 text-[14px] font-medium leading-snug text-ink">{s.points.text}</p>
             </div>
-          </>
-        )}
-        <OtherItems s={s} className={s.products.length ? "mt-3" : "mb-6"} />
-
-        <SectionHead
-          index={next()}
-          title="A few words"
-          aside={`+${wordsPoints(r.kind)}`}
-          className={s.products.length ? "mt-10" : ""}
-        />
-        <textarea
-          value={s.words}
-          onChange={(e) => s.setWords(e.target.value)}
-          rows={4}
-          placeholder="How does it fit? How did you feel wearing it?"
-          aria-label="A few words about your order"
-          className="mt-4 w-full resize-none rounded-xl border-[1.5px] border-blush-400 bg-white px-3.5 py-3 text-base leading-relaxed text-ink outline-none placeholder:text-ink-muted/70"
-        />
-        <WordsHint s={s} />
-
-        <div className="mt-6 flex items-start gap-3 rounded-xl border border-champagne-gold/50 bg-champagne-50 px-4 py-3.5" aria-live="polite">
-          <span aria-hidden className="mt-0.5 font-display text-[18px] leading-none text-champagne-bronze">✦</span>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-champagne-bronze">Your points</p>
-            <p className="mt-1 text-[14px] font-medium leading-snug text-ink">{s.points.text}</p>
           </div>
-        </div>
 
-        <SectionHead index={next()} title="Your Doll Up account" className="mt-10" />
-        <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
-          Your points are saved here. Spend them on your next website order.
-        </p>
-        <div className="mt-4 rounded-2xl border border-blush-300 bg-white p-4">
-          <AccountFields s={s} />
-        </div>
+          <SectionHead index={next()} title="Your Doll Up account" className="mt-10" />
+          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
+            Your points are saved here. Spend them on your next website order.
+          </p>
+          <div className="mt-4 rounded-2xl border border-blush-300 bg-white p-4">
+            <AccountFields s={s} />
+          </div>
 
-        <p className="mt-8 text-[12px] leading-relaxed text-ink-muted">{SHARE_CONSENT_LINE[r.kind]}</p>
-        {s.error && (
-          <p role="alert" className="mt-4 rounded-xl border border-coral-500 bg-blush-100 px-4 py-3 text-[13px] font-medium text-coral-700">
-            {s.error}
-          </p>
-        )}
-        <button type="submit" disabled={sending || s.auth.status !== "ready"} className={`${SUBMIT} mt-4`}>
-          {sending ? "Sending…" : "Send my review"}
-        </button>
-        {r.kind === "photo" && (
-          <p className="mt-3 text-center text-[12px] leading-relaxed text-ink-muted">
-            Photo points land once our team has checked your photo, usually the same day.
-          </p>
-        )}
+          <p className="mt-8 text-[12px] leading-relaxed text-ink-muted">{SHARE_CONSENT_LINE[r.kind]}</p>
+          {s.error && (
+            <p role="alert" className="mt-4 rounded-xl border border-coral-500 bg-blush-100 px-4 py-3 text-[13px] font-medium text-coral-700">
+              {s.error}
+            </p>
+          )}
+          <button type="submit" disabled={sending || s.auth.status !== "ready"} className={`${SUBMIT} mt-4`}>
+            {sending ? "Sending…" : "Send my review"}
+          </button>
+          {r.kind === "photo" && (
+            <p className="mt-3 text-center text-[12px] leading-relaxed text-ink-muted">
+              Photo points land once our team has checked your photo, usually the same day.
+            </p>
+          )}
+        </fieldset>
       </form>
     </div>
   );
