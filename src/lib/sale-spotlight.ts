@@ -95,7 +95,7 @@ export function spotlightCopy(now: number | Date): SpotlightCopy | null {
 
 /**
  * Pages the popup never opens on: the sale itself, checkout (the store's and
- * the pre-order one), account and sign-in.
+ * the pre-order one), account, sign-in and the review link form.
  */
 const POPUP_BLOCKED_PATHS = [
   SALE_PATH,
@@ -109,6 +109,7 @@ const POPUP_BLOCKED_PATHS = [
   "/auth",
   "/track-order",
   "/private",
+  "/review",
   AFTER_DARK_PATH,
 ];
 
