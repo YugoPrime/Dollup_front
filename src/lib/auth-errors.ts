@@ -17,3 +17,13 @@ export function authErrorKind(err: unknown): AuthErrorKind {
   }
   return "other";
 }
+
+/**
+ * auth-client.ts login()/register() signed in but found no customer profile to
+ * load ("Logged in, but customer profile could not be loaded.", "Account
+ * created, but profile could not be loaded."). Seen when the email's customer
+ * belongs to a Google sign-in account.
+ */
+export function isProfileMissingError(err: unknown): boolean {
+  return err instanceof Error && err.message.toLowerCase().includes("profile could not be loaded");
+}

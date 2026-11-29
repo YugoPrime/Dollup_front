@@ -6,7 +6,7 @@
 // The messages below are what the live Medusa backend returns (checked with
 // curl on 2026-11-16) and what @medusajs/js-sdk's FetchError carries as
 // `err.message`.
-import { authErrorKind } from "./auth-errors"
+import { authErrorKind, isProfileMissingError } from "./auth-errors"
 
 let failed = 0
 function check(name: string, actual: unknown, expected: unknown) {
@@ -38,6 +38,21 @@ check(
 check("network failure", authErrorKind(new TypeError("Failed to fetch")), "other")
 check("not an Error", authErrorKind("Identity with email already exists"), "other")
 check("undefined", authErrorKind(undefined), "other")
+
+// auth-client.ts login()/register() when the email's customer belongs to a
+// Google sign-in account: the emailpass login works but no profile is linked.
+check(
+  "login, profile missing",
+  isProfileMissingError(new Error("Logged in, but customer profile could not be loaded.")),
+  true,
+)
+check(
+  "register, profile missing",
+  isProfileMissingError(new Error("Account created, but profile could not be loaded.")),
+  true,
+)
+check("wrong password is not profile missing", isProfileMissingError(new Error("Invalid email or password")), false)
+check("not an Error", isProfileMissingError("profile could not be loaded"), false)
 
 if (failed > 0) {
   console.error(`${failed} check(s) failed`)

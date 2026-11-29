@@ -9,11 +9,11 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "Doll Rewards · Loyalty Programme",
   description:
-    "Earn points on every order and spend them as money off. Doll Rewards is our way of saying thank you.",
+    "Earn points on every website order and spend them as money off. Doll Rewards is our way of saying thank you.",
   alternates: { canonical: "/loyalty" },
   openGraph: {
     title: "Doll Rewards",
-    description: "Earn points on every order and get early access with Doll Rewards.",
+    description: "Earn points on every website order and get early access with Doll Rewards.",
     url: "/loyalty",
   },
 };
@@ -23,7 +23,7 @@ function perks(r: LoyaltyRules) {
     {
       icon: "★",
       title: `${r.earnPer100} points per Rs 100`,
-      body: `That's ${r.earnPer100}% back on every order. Redeem from ${formatInt(r.minRedeem)} points: 1 point = Rs 1 off.`,
+      body: `That's ${r.earnPer100}% back on every website order. Redeem from ${formatInt(r.minRedeem)} points: 1 point = Rs 1 off.`,
     },
     {
       icon: "♥",
@@ -52,7 +52,7 @@ function howItWorks(r: LoyaltyRules) {
     },
     {
       step: "02",
-      title: "Earn on every order",
+      title: "Earn on every website order",
       body: `Every Rs 100 = ${r.earnPer100} points on website orders placed while signed in. Points show the moment you order.`,
     },
     {
@@ -91,7 +91,7 @@ export default async function LoyaltyPage() {
             </em>
           </h1>
           <p className="mx-auto mt-6 max-w-[560px] font-sans text-[15px] leading-[1.55] text-ink-soft md:text-[16px]">
-            Our way of saying thank you to the women who keep coming back. Free to join, points on every order, and perks only members get.
+            Our way of saying thank you to the women who keep coming back. Free to join, points on every website order, and perks only members get.
           </p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <a

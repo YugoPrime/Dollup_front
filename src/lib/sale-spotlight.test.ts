@@ -87,13 +87,13 @@ for (const [label, t] of [["00:00", lastDayOpens], ["23:59:59", lastSaleSecond]]
 }
 
 // Where the popup may open: not on the sale itself, nor on checkout,
-// account or sign-in pages. Segment-exact, so /saletest is not /sale.
+// account, sign-in or review-link pages. Segment-exact, so /saletest is not /sale.
 const allowed = ["/", "/shop", "/products/is2364", "/advent", "/saletest"]
 const blocked = [
   "/preorder", "/preorder/checkout",
   "/sale", "/sale/", "/checkout", "/checkout/success", "/account", "/account/orders",
   "/login", "/register", "/forgot-password", "/reset-password", "/auth/callback",
-  "/track-order", "/private/x", "/after-dark", "/after-dark/x",
+  "/track-order", "/private/x", "/after-dark", "/after-dark/x", "/review/abc123",
 ]
 check("popup allowed paths", allowed.map(isPopupPath), allowed.map(() => true))
 check("popup blocked paths", blocked.map(isPopupPath), blocked.map(() => false))

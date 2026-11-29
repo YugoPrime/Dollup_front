@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { pushPageView } from "@/lib/analytics";
+import { isReviewPath } from "@/lib/review-return";
 
 // Next.js App Router does a client-side transition on link clicks, which means
 // GTM's default "Page View" trigger only fires on first paint. We push a
@@ -20,6 +21,8 @@ export function RouteChangeTracker() {
       return;
     }
     if (typeof window === "undefined") return;
+    // Review links carry a private token: never send them (see TagManager).
+    if (isReviewPath(pathname) || window.__dubNoTrack) return;
     const qs = searchParams?.toString();
     const url = `${window.location.origin}${pathname}${qs ? `?${qs}` : ""}`;
     pushPageView(url);
