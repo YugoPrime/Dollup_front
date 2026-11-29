@@ -58,15 +58,15 @@ check(
   FREE.map(() => false),
 )
 
-// The break is over: the next available day is offered again. Before the
-// noon cutoff on Sunday 18 Oct that is Monday 19 Oct.
-check("next day before cutoff", earliestDeliveryDate(launchMorning, false, 12), "2026-10-19")
+// The break is over: the next available day is offered again. Sunday 18 Oct
+// has no courier pickup, so even before noon that is Tuesday 20 Oct.
+check("sunday morning waits for monday's pickup", earliestDeliveryDate(launchMorning, false, 12), "2026-10-20")
 check("quick-pick chips", nextValidDeliveryDates(3, launchMorning, false, 12), [
-  "2026-10-19",
   "2026-10-20",
   "2026-10-21",
+  "2026-10-22",
 ])
-check("monday accepted", isValidDeliveryDate("2026-10-19", launchMorning, false, 12), true)
+check("monday rejected on a sunday", isValidDeliveryDate("2026-10-19", launchMorning, false, 12), false)
 check("same day still rejected", isValidDeliveryDate("2026-10-18", launchMorning, false, 12), false)
 check("after cutoff skips a day", earliestDeliveryDate(launchAfternoon, false, 12), "2026-10-20")
 check("sunday pickup moves to monday", earliestDeliveryDate(launchMorning, true, 12), "2026-10-19")

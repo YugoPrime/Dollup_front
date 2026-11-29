@@ -160,13 +160,16 @@ export function qualifiesForFreePostage(
 }
 
 // Earliest date the customer can pick. Rules:
-//  - Default (delivery): no same-day, next-day only when ordered before the
-//    cutoff (MU time), no Sundays.
+//  - Default (delivery): the courier collects at the cutoff (MU time) every
+//    day except Sunday and delivers the next day, never on a Sunday. An order
+//    before today's cutoff rides today's pickup; anything later waits for the
+//    next one.
 //  - allowSameDay (pickup): today is fine, no Sundays (push to Monday).
 //
-// The Friday rule falls out of these two rather than being written down: an
-// order past the cutoff on Friday goes +2 days to Sunday, and Sunday is pushed
-// to Monday. Saturday behaves the same way.
+// The weekend falls out of that rather than being written down: Friday after
+// the cutoff rides Saturday's pickup and lands Monday; Saturday after the
+// cutoff, and all of Sunday, wait for Monday's pickup and land Tuesday. The
+// backend's Telegram cutoff prompt says the same (src/lib/delivery-cutoff.ts).
 export function earliestDeliveryDate(
   now: Date = new Date(),
   allowSameDay = false,
@@ -174,9 +177,14 @@ export function earliestDeliveryDate(
 ): string {
   const { year, month, day, hour } = muDateParts(now);
   const todayYmd = fmtYmd(year, month, day);
-  let candidate = allowSameDay
-    ? todayYmd
-    : addDaysYmd(todayYmd, hour < cutoffHour ? 1 : 2);
+  let candidate: string;
+  if (allowSameDay) {
+    candidate = todayYmd;
+  } else {
+    let pickup = hour < cutoffHour ? todayYmd : addDaysYmd(todayYmd, 1);
+    if (dowOfYmd(pickup) === 0) pickup = addDaysYmd(pickup, 1);
+    candidate = addDaysYmd(pickup, 1);
+  }
   if (dowOfYmd(candidate) === 0) candidate = addDaysYmd(candidate, 1);
   return candidate;
 }
