@@ -32,3 +32,24 @@ export function deprioritizeCategories<T extends WithCategories>(
   }
   return tail.length === 0 ? products : [...head, ...tail];
 }
+
+/**
+ * Stable partition, the mirror of deprioritizeCategories: every product in one
+ * of `categoryIds` moves before every product that is not, order preserved on
+ * both sides. The festive collection page (/shop?tag=<latest>, until 25 Dec)
+ * leads with dresses this way, then deprioritizeCategories puts lingerie last.
+ */
+export function prioritizeCategories<T extends WithCategories>(
+  products: T[],
+  categoryIds: Iterable<string>,
+): T[] {
+  const ids = new Set(categoryIds);
+  if (ids.size === 0) return products;
+  const head: T[] = [];
+  const tail: T[] = [];
+  for (const p of products) {
+    const inCat = (p.categories ?? []).some((c) => !!c.id && ids.has(c.id));
+    (inCat ? head : tail).push(p);
+  }
+  return head.length === 0 ? products : [...head, ...tail];
+}

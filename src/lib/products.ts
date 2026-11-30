@@ -1,5 +1,5 @@
 import "server-only";
-import { deprioritizeCategories } from "./products-order";
+import { deprioritizeCategories, prioritizeCategories } from "./products-order";
 import { canonicalColor, COLOR_CANONICAL } from "./color-buckets";
 import { SALE_CAMPAIGN } from "./sale-campaign";
 import {
@@ -181,6 +181,9 @@ export type ListProductsArgs = {
   // Category ids whose products are moved to the END of the list (stable)
   // before pagination. Used by the unfiltered /shop grid for After Dark.
   deprioritizeCategory?: string | string[];
+  // Category ids whose products are moved to the FRONT (stable), before the
+  // deprioritize step. Used by the festive collection page (dresses first).
+  prioritizeCategory?: string | string[];
   order?: string;
   onSale?: boolean;
   // Server-side facet filters (Medusa Store API has no native equivalents).
@@ -271,6 +274,9 @@ function normalizeListProductArgs(args: ListProductsArgs): ListProductsArgs {
     deprioritizeCategory: Array.isArray(args.deprioritizeCategory)
       ? [...args.deprioritizeCategory].sort()
       : args.deprioritizeCategory,
+    prioritizeCategory: Array.isArray(args.prioritizeCategory)
+      ? [...args.prioritizeCategory].sort()
+      : args.prioritizeCategory,
     order: args.order,
     onSale: args.onSale,
     size: normalizeMultiArg(args.size),
@@ -423,6 +429,15 @@ async function listWithFacetFilters(
       const bp = lowestPrice(b) ?? (dir > 0 ? Infinity : -Infinity);
       return (ap - bp) * dir;
     });
+  }
+
+  if (args.prioritizeCategory) {
+    filtered = prioritizeCategories(
+      filtered,
+      Array.isArray(args.prioritizeCategory)
+        ? args.prioritizeCategory
+        : [args.prioritizeCategory],
+    );
   }
 
   if (args.deprioritizeCategory) {
