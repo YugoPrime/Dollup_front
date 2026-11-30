@@ -22,9 +22,10 @@ check("eligible with paid item", doorGiftEligible(cart, tape), true)
 check("not eligible empty / gift only", [doorGiftEligible({ items: [] }, tape), doorGiftEligible(giftOnly, tape)], [false, false])
 check("gift line", doorGiftLine(giftOnly, tape)?.id, "g")
 check("choices in stock, lineup order", giftChoices(cuffs, [
-  { id: "variant_01KQPN97642XQH1X9SSF5T3GEN", inventory_quantity: 0, manage_inventory: true },
-  { id: "variant_01M5F22MHPMVVE7PX1Q00PC349", inventory_quantity: 4, manage_inventory: true },
-  { id: "variant_01M5F22XWCZ1KS7D0CXTWSYH03", inventory_quantity: 4, manage_inventory: true } ]).map((c) => c.label), ["Black", "Purple"])
+  { id: "variant_01M87DQHQHWXJB78TDP3Y7MN6A", inventory_quantity: 4, manage_inventory: true },
+  { id: "variant_01M87DQHQHFB9490TCJ3AYFDRB", inventory_quantity: 0, manage_inventory: true },
+  { id: "variant_01M87DQHQH8AZCMPFN3F57X7SR", inventory_quantity: 4, manage_inventory: true },
+  { id: "variant_01M87DQHQGBMPY2H214KPEQXMP", inventory_quantity: 4, manage_inventory: true } ]).map((c) => c.label), ["Black", "Purple", "Red"])
 check("none left", giftChoices(cuffs, cuffs.variants.map((v) => ({ id: v.id, inventory_quantity: 0, manage_inventory: true }))), [])
 check("unmanaged counts as stock", giftChoices(tape, [{ id: tape.variants[0].id, inventory_quantity: 0, manage_inventory: false }]).length, 1)
 

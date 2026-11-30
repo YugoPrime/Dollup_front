@@ -24,7 +24,7 @@ check("hh 20% no targets", [am(p11).type, am(p11).value, am(p11).target_rules], 
 check("delivery target", (am(buildDoorPromotion(doorOfDay(8), ids)).target_rules as PromotionRule[])[0].values, ["sotype_01KN7026VCRHTDZC73438FDJHQ"])
 check("postage target", (am(buildDoorPromotion(doorOfDay(2), ids)).target_rules as PromotionRule[])[0].values, ["sotype_01KN7026VC6CYW8PEDG18X6TA9"])
 const p12 = buildDoorPromotion(doorOfDay(12), ids)
-check("gift buyget", [p12!.promotion.type, am(p12).buy_rules], ["buyget", [{ attribute: "items.product_id", operator: "ne", values: ["prod_01KQPN975A65QJVMVFX47DEXBQ"] }]])
+check("gift buyget", [p12!.promotion.type, am(p12).buy_rules], ["buyget", [{ attribute: "items.product_id", operator: "ne", values: ["prod_01M87DQHP1GDDEJE9KG6VC5JW9"] }]])
 const t6 = buildDoorPromotion(doorOfDay(6), ids, { testerGroupId: "cusgroup_T", startsAt: "2026-11-28T10:00:00+04:00", endsAt: "2026-11-28T11:30:00+04:00" })
 check("test copy", [t6!.promotion.code, t6!.campaign.campaign_identifier, t6!.campaign.starts_at, t6!.promotion.rules.length], ["ADVENT-TEST-06", "advent-2026-test-door-06", "2026-11-28T10:00:00+04:00", 2])
 let threw = false; try { buildDoorPromotion(doorOfDay(6), { categoryIdByHandle: {} }) } catch { threw = true }
@@ -38,7 +38,7 @@ check("lingerie doors 3 + 20 leave out is1619/is1620", [3, 20].map((d) => (am(bu
 check("lingerie doors still target lingerie + pajamas", (am(buildDoorPromotion(doorOfDay(3), ids)).target_rules as PromotionRule[])[0].values, ["pcat_L", "pcat_P"])
 check("test campaign name", t6!.campaign.name, "Advent 2026 TEST · Door 06")
 check("test group rule", t6!.promotion.rules[1], { attribute: "customer.groups.id", operator: "in", values: ["cusgroup_T"] })
-check("gift shape", [am(p12).value, am(p12).max_quantity, am(p12).apply_to_quantity, am(p12).buy_rules_min_quantity, am(p12).target_rules], [100, 1, 1, 1, [{ attribute: "items.product_id", operator: "in", values: ["prod_01KQPN975A65QJVMVFX47DEXBQ"] }]])
+check("gift shape", [am(p12).value, am(p12).max_quantity, am(p12).apply_to_quantity, am(p12).buy_rules_min_quantity, am(p12).target_rules], [100, 1, 1, 1, [{ attribute: "items.product_id", operator: "in", values: ["prod_01M87DQHP1GDDEJE9KG6VC5JW9"] }]])
 check("postage shape", [am(buildDoorPromotion(doorOfDay(2), ids)).target_type, am(buildDoorPromotion(doorOfDay(2), ids)).value], ["shipping_methods", 100])
 check("fixed max_quantity", am(p6).max_quantity, 99)
 
