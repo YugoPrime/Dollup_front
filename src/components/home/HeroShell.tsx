@@ -2,12 +2,19 @@
 
 import type { ReactNode } from "react";
 import { useAdventNow } from "@/components/advent/useAdventNow";
+import { BaubleDecor } from "@/components/home/FestiveHero";
 import { SaleHeroCopy } from "@/components/sale/SaleHeroCopy";
+import { todaysDoor } from "@/lib/advent";
+import { heroLook } from "@/lib/festive-hero";
 import { spotlightCopy } from "@/lib/sale-spotlight";
 
 /**
  * The homepage hero frame. While a "mono" sale runs (sale-spotlight.ts) it is
- * white with the sale copy; otherwise it is the blush hero with `defaultCopy`.
+ * white with the sale copy. Otherwise, inside the festive window
+ * (festive-hero.ts, until 25 Dec) it is look B (champagne + baubles) with
+ * `festiveCopy` (`festiveCopyCompact` while the advent card shows, 1–24 Dec),
+ * and after that the blush hero with `defaultCopy`. The section carries
+ * `data-festive` so the server-rendered tiles restyle through CSS.
  * Decided with the same browser clock as the promo bar (useAdventNow), so a
  * cached page switches back by itself when the sale ends, and
  * ?advent_preview= previews it. The product tiles (children) are picked on
@@ -16,24 +23,35 @@ import { spotlightCopy } from "@/lib/sale-spotlight";
 export function HeroShell({
   initialNow,
   defaultCopy,
+  festiveCopy,
+  festiveCopyCompact,
   children,
 }: {
   initialNow: number;
   defaultCopy: ReactNode;
+  /** Festive copy, full and compact (phones under the advent card). */
+  festiveCopy: ReactNode;
+  festiveCopyCompact: ReactNode;
   children: ReactNode;
 }) {
   const now = useAdventNow(initialNow);
   const spotlight = spotlightCopy(now);
+  const look = heroLook(now, spotlight != null);
+  const festive = look === "festive";
 
   return (
     <section
-      className={`relative overflow-hidden ${
+      data-festive={festive ? "" : undefined}
+      className={`group/hero relative overflow-hidden ${
         spotlight
           ? "border-b border-ink/10 bg-white"
-          : "bg-gradient-to-br from-[#FCE9E4] via-[#F8D5CD] to-[#F8B0A0]"
+          : festive
+            ? "bg-[radial-gradient(ellipse_at_72%_45%,#F3E6D3_0%,#FAF3EA_48%,#FFFCF8_100%)]"
+            : "bg-gradient-to-br from-[#FCE9E4] via-[#F8D5CD] to-[#F8B0A0]"
       }`}
     >
-      {!spotlight && (
+      {festive && <BaubleDecor />}
+      {look === "default" && (
         <>
           <div className="absolute -right-20 -top-20 h-[220px] w-[220px] rounded-full bg-white/45" aria-hidden />
           <div className="absolute -bottom-8 -left-8 h-[120px] w-[120px] rounded-full bg-coral-500/15" aria-hidden />
@@ -48,7 +66,13 @@ export function HeroShell({
       )}
 
       <div className="relative mx-auto grid max-w-[1200px] gap-10 px-6 py-12 md:grid-cols-[1fr_1.4fr] md:items-center md:px-10 md:py-16">
-        {spotlight ? <SaleHeroCopy copy={spotlight} /> : defaultCopy}
+        {spotlight ? (
+          <SaleHeroCopy copy={spotlight} />
+        ) : festive ? (
+          todaysDoor(now) != null ? festiveCopyCompact : festiveCopy
+        ) : (
+          defaultCopy
+        )}
         {children}
       </div>
     </section>

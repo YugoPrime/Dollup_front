@@ -15,6 +15,7 @@ import {
 } from "@/components/home/HeroBento";
 import { AdventHero } from "@/components/advent/AdventHero";
 import { adventNowMs } from "@/lib/advent";
+import { festiveCollectionHref } from "@/lib/festive-hero";
 import { TrendingRail } from "@/components/home/TrendingRail";
 import { CategoryIcons } from "@/components/home/CategoryIcons";
 import { SalesOfTheMonth } from "@/components/home/SalesOfTheMonth";
@@ -62,7 +63,7 @@ export default function HomePage() {
   return (
     <>
       <AdventHero initialNow={adventNowMs()} />
-      <HeroBento initialNow={adventNowMs()}>
+      <HeroBento initialNow={adventNowMs()} collectionHref={festiveCollectionHref(null)}>
         <Suspense fallback={<HeroBentoProductSkeleton />}>
           <HeroProductMosaic />
         </Suspense>
