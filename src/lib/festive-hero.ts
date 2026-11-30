@@ -36,6 +36,15 @@ export function festiveCollectionHref(tag: string | null | undefined): string {
 
 const sameTag = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
+/** True when /shop?tag=<tagValue> is the festive collection: the latest tag, inside the window. */
+export function isFestiveCollectionTag(
+  tagValue: string,
+  latestTag: string | null | undefined,
+  now: number | Date,
+): boolean {
+  return Boolean(latestTag) && sameTag(tagValue, latestTag as string) && isFestiveHeroOn(now)
+}
+
 /**
  * /shop?tag= title. The shop h1 renders "{title} <em>collection</em>"
  * (capitalized), so inside the window the latest collection tag gives
@@ -47,9 +56,7 @@ export function shopTagHeading(
   latestTag: string | null | undefined,
   now: number | Date,
 ): string {
-  if (latestTag && sameTag(tagValue, latestTag) && isFestiveHeroOn(now)) {
-    return FESTIVE_HERO.shopTitle
-  }
+  if (isFestiveCollectionTag(tagValue, latestTag, now)) return FESTIVE_HERO.shopTitle
   return `${tagValue} edit`
 }
 

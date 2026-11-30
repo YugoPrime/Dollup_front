@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { shopTagHeading } from "@/lib/festive-hero";
+import { isFestiveCollectionTag, shopTagHeading } from "@/lib/festive-hero";
 import { adventNowMs } from "@/lib/advent";
 import { permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -136,11 +136,27 @@ export default async function ShopPage({
   // Any explicit filter, search, sale view or sort turns this off.
   const isDefaultGrid =
     !matchedCategory && !q && !tagValue && !onSale && sortKey === "new";
+  // Festive collection page (/shop?tag=<latest>, until 25 Dec, Rahvi 30 Nov):
+  // dresses first, lingerie last, nothing hidden. Newest order only: a chosen
+  // sort, a search or the sale view keeps its own order.
+  const isFestiveGrid =
+    !!tagValue &&
+    !q &&
+    !onSale &&
+    sortKey === "new" &&
+    isFestiveCollectionTag(tagValue, latestTag, adventNowMs());
+  const categoryTree = (handle: string) =>
+    allCategories
+      .filter((c) => c.handle === handle)
+      .flatMap((c) => expandCategoryWithDescendants(c.id, allCategories));
+  const prioritizeCategory = isFestiveGrid ? categoryTree("dresses") : undefined;
   const deprioritizeCategory = isDefaultGrid
     ? allCategories
         .filter((c) => AFTER_DARK_CATEGORY_HANDLES.includes(c.handle ?? ""))
         .flatMap((c) => expandCategoryWithDescendants(c.id, allCategories))
-    : undefined;
+    : isFestiveGrid
+      ? categoryTree("lingerie")
+      : undefined;
 
   // Sort: "price-asc"/"price-desc" go through a server-side re-sort because
   // Store API order on a computed field is unreliable. Other keys map to
@@ -162,6 +178,7 @@ export default async function ShopPage({
       limit: PER_PAGE * page,
       offset: 0,
       deprioritizeCategory,
+      prioritizeCategory,
       q,
       category: categoryFilter,
       tag: tagId ?? undefined,

@@ -9,6 +9,7 @@ import {
   FESTIVE_HERO,
   festiveCollectionHref,
   heroLook,
+  isFestiveCollectionTag,
   isFestiveHeroOn,
   pickHeroTiles,
   shopTagHeading,
@@ -43,6 +44,11 @@ check("heading case/space", shopTagHeading("Collection30 ", "collection30", open
 check("heading other tag", shopTagHeading("pastel", "collection30", opens), "pastel edit")
 check("heading after window", shopTagHeading("collection30", "collection30", after), "collection30 edit")
 check("heading no latest", shopTagHeading("collection30", null, opens), "collection30 edit")
+check("festive tag", isFestiveCollectionTag("collection30", "collection30", opens), true)
+check("festive tag case/space", isFestiveCollectionTag(" Collection30", "collection30", last), true)
+check("festive tag other", isFestiveCollectionTag("pastel", "collection30", opens), false)
+check("festive tag no latest", isFestiveCollectionTag("collection30", null, opens), false)
+check("festive tag after window", isFestiveCollectionTag("collection30", "collection30", after), false)
 check("tiles dresses", pickHeroTiles([1, 2, 3], [9, 9, 9, 9, 9]), [1, 2, 3])
 check("tiles fallback", pickHeroTiles([1, 2], [7, 8, 9]), [7, 8, 9])
 check("tiles custom min", pickHeroTiles([1, 2], [7, 8, 9], 2), [1, 2])
