@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { shopTagHeading } from "@/lib/festive-hero";
+import { adventNowMs } from "@/lib/advent";
 import { permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
@@ -209,7 +211,7 @@ export default async function ShopPage({
       ? matchedCategory?.name
         ? `${matchedCategory.name} on sale`
         : "Sale"
-      : matchedCategory?.name ?? (tagValue ? `${tagValue} edit` : "All products");
+      : matchedCategory?.name ?? (tagValue ? shopTagHeading(tagValue, latestTag, adventNowMs()) : "All products");
 
   // Cross-sell strip: when a customer is browsing Lingerie, surface a soft
   // "spice up your love life" link into the Intimates catalog. The handle

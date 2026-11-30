@@ -1254,6 +1254,41 @@ async function listFeaturedUncached(): Promise<HttpTypes.StoreProduct[]> {
   return shuffleAndPick(pool, HERO_TILE_COUNT);
 }
 
+// Festive hero (until 25 Dec, see festive-hero.ts): dresses lead. The newest
+// HERO_DRESSES_POOL dresses (descendant categories included) with a photo,
+// minus HERO_EXCLUDED_HANDLES, shuffle-picked to HERO_TILE_COUNT. The page
+// falls back to listFeatured() when fewer than 3 come back (pickHeroTiles).
+const HERO_DRESSES_POOL = 10;
+
+const cachedHeroDresses = unstable_cache(
+  async () => listHeroDressesUncached(),
+  ["home-hero-dresses-v1"],
+  {
+    tags: [PRODUCTS_CACHE_TAG, PRODUCT_TAGS_CACHE_TAG, PRODUCT_CATEGORIES_CACHE_TAG],
+    revalidate: 60,
+  },
+);
+
+export async function listHeroDresses(): Promise<HttpTypes.StoreProduct[]> {
+  return cachedHeroDresses();
+}
+
+async function listHeroDressesUncached(): Promise<HttpTypes.StoreProduct[]> {
+  const catIds = await resolveCategoryIds("dresses").catch(() => [] as string[]);
+  if (catIds.length === 0) return [];
+  const res = await listProducts({
+    category: catIds,
+    order: "-created_at",
+    limit: HERO_DRESSES_POOL,
+  });
+  const pool = res.products.filter(
+    (p) =>
+      !HERO_EXCLUDED_HANDLES.has(p.handle?.toLowerCase() ?? "") &&
+      Boolean(p.thumbnail ?? p.images?.[0]?.url),
+  );
+  return shuffleAndPick(pool, HERO_TILE_COUNT);
+}
+
 // Babe Essentials products — hand-curated by handle. Order matters: index 0 is
 // the big hero/portrait tile; the rest fill the small tiles + wide bottom.
 // Edit this list to swap which products appear in the home page mosaic.
