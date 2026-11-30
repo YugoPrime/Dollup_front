@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import type { HttpTypes } from "@medusajs/types";
+import { FestiveCopy } from "@/components/home/FestiveHero";
 import { HeroShell } from "@/components/home/HeroShell";
 import {
   HERO_TILE_1_BLUR,
@@ -30,20 +31,26 @@ function tileBlur(key: string) {
 
 /**
  * The homepage hero. HeroShell swaps this blush copy for the black-on-white
- * sale copy while a "mono" sale runs (sale-spotlight.ts); the frame, the
- * decorations and the switch live there.
+ * sale copy while a "mono" sale runs (sale-spotlight.ts), or for the festive
+ * copy until 25 Dec (festive-hero.ts); the frame, the decorations and the
+ * switch live there.
  */
 export function HeroBento({
   children,
   initialNow,
+  collectionHref,
 }: {
   children: ReactNode;
   /** Server render time, the clock's first snapshot (see useAdventNow). */
   initialNow: number;
+  /** "Shop the collection" target (latest collection tag, see festiveCollectionHref). */
+  collectionHref: string;
 }) {
   return (
     <HeroShell
       initialNow={initialNow}
+      festiveCopy={<FestiveCopy collectionHref={collectionHref} compact={false} />}
+      festiveCopyCompact={<FestiveCopy collectionHref={collectionHref} compact />}
       defaultCopy={
         <div>
           <p className="mb-3.5 font-sans text-[11px] font-bold uppercase tracking-[0.22em] text-ink-soft">
@@ -97,6 +104,20 @@ function SaleChip({ product }: { product: Product }) {
   );
 }
 
+// Look B (festive hero): the first piece in a gold-outlined arch, the others
+// in thin gold frames. Applied only while HeroShell sets data-festive.
+function festiveFrame(feature: boolean): string {
+  return feature
+    ? "group-data-[festive]/hero:rounded-t-[999px] group-data-[festive]/hero:outline group-data-[festive]/hero:outline-1 group-data-[festive]/hero:outline-offset-[5px] group-data-[festive]/hero:outline-[#D4B47A]"
+    : "group-data-[festive]/hero:border group-data-[festive]/hero:border-[#D4B47A]";
+}
+
+function festiveMobileFrame(first: boolean): string {
+  return first
+    ? "group-data-[festive]/hero:rounded-t-[999px] group-data-[festive]/hero:outline group-data-[festive]/hero:outline-1 group-data-[festive]/hero:outline-offset-[3px] group-data-[festive]/hero:outline-[#D4B47A]"
+    : "group-data-[festive]/hero:border group-data-[festive]/hero:border-[#D4B47A]";
+}
+
 export function HeroBentoProducts({
   products,
   saleChips = false,
@@ -123,7 +144,7 @@ export function HeroBentoProducts({
       <Link
         key={`${key}-${p.id}`}
         href={`/products/${p.handle}`}
-        className={`hero-bento-tile ${animClass} group relative block overflow-hidden rounded-xl bg-blush-100 shadow-[0_6px_16px_rgba(0,0,0,0.08)] transition-shadow duration-300 hover:shadow-[0_12px_28px_rgba(229,96,74,0.22)]`}
+        className={`hero-bento-tile ${animClass} group relative block overflow-hidden rounded-xl bg-blush-100 shadow-[0_6px_16px_rgba(0,0,0,0.08)] transition-shadow duration-300 hover:shadow-[0_12px_28px_rgba(229,96,74,0.22)] ${festiveFrame(key === "feature")}`}
         style={{ aspectRatio: ratio }}
       >
         {img && (
@@ -166,7 +187,7 @@ export function HeroBentoProducts({
             <Link
               key={p.id}
               href={`/products/${p.handle}`}
-              className="relative aspect-[3/4] overflow-hidden rounded-lg bg-white/30"
+              className={`relative aspect-[3/4] overflow-hidden rounded-lg bg-white/30 ${festiveMobileFrame(i === 0)}`}
             >
               {img && (
                 <Image

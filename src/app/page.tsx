@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
   listFeatured,
+  listHeroDresses,
   listProducts,
   listEssentials,
   listSaleProducts,
@@ -15,6 +16,7 @@ import {
 } from "@/components/home/HeroBento";
 import { AdventHero } from "@/components/advent/AdventHero";
 import { adventNowMs } from "@/lib/advent";
+import { festiveCollectionHref, isFestiveHeroOn, pickHeroTiles } from "@/lib/festive-hero";
 import { TrendingRail } from "@/components/home/TrendingRail";
 import { CategoryIcons } from "@/components/home/CategoryIcons";
 import { SalesOfTheMonth } from "@/components/home/SalesOfTheMonth";
@@ -56,13 +58,16 @@ export function generateMetadata(): Metadata {
 type LatestCollection = Awaited<ReturnType<typeof getLatestCollectionTag>>;
 type LatestCollectionPromise = Promise<LatestCollection>;
 
-export default function HomePage() {
+export default async function HomePage() {
   const latestCollectionPromise = getLatestCollectionTag().catch(() => null);
+  // Festive hero button: the latest collection tag (same cached lookup as the
+  // trending rail), or new-in when there is none.
+  const latest = await latestCollectionPromise;
 
   return (
     <>
       <AdventHero initialNow={adventNowMs()} />
-      <HeroBento initialNow={adventNowMs()}>
+      <HeroBento initialNow={adventNowMs()} collectionHref={festiveCollectionHref(latest?.value)}>
         <Suspense fallback={<HeroBentoProductSkeleton />}>
           <HeroProductMosaic />
         </Suspense>
@@ -112,11 +117,22 @@ async function HeroProductMosaic() {
       });
     if (picks.length >= 3) return <HeroBentoProducts products={picks} saleChips />;
   }
-  const featured = await listFeatured().catch((err) => {
-    console.error("listFeatured failed:", err);
-    return [];
-  });
-  return <HeroBentoProducts products={featured} />;
+  // Festive window (until 25 Dec): dresses lead; fewer than 3 → today's mix,
+  // fetched only then.
+  const dresses = isFestiveHeroOn(adventNowMs())
+    ? await listHeroDresses().catch((err) => {
+        console.error("listHeroDresses failed:", err);
+        return [];
+      })
+    : [];
+  const featured =
+    dresses.length >= 3
+      ? []
+      : await listFeatured().catch((err) => {
+          console.error("listFeatured failed:", err);
+          return [];
+        });
+  return <HeroBentoProducts products={pickHeroTiles(dresses, featured)} />;
 }
 
 async function TrendingRailSection({
