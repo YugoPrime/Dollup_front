@@ -36,8 +36,10 @@ check("href", festiveCollectionHref("collection30"), "/shop?tag=collection30")
 check("href encodes", festiveCollectionHref("new in"), "/shop?tag=new%20in")
 check("href trims", festiveCollectionHref(" collection30 "), "/shop?tag=collection30")
 check("href fallback", [null, undefined, "", "  "].map(festiveCollectionHref), Array(4).fill("/shop?sort=new"))
-check("heading festive", shopTagHeading("collection30", "collection30", opens), "The Festive Collection")
-check("heading case/space", shopTagHeading("Collection30 ", "collection30", opens), "The Festive Collection")
+// The /shop h1 always appends an italic "collection" (capitalized), so the
+// title part is "The Festive" and the page reads "The Festive Collection".
+check("heading festive", shopTagHeading("collection30", "collection30", opens), "The Festive")
+check("heading case/space", shopTagHeading("Collection30 ", "collection30", opens), "The Festive")
 check("heading other tag", shopTagHeading("pastel", "collection30", opens), "pastel edit")
 check("heading after window", shopTagHeading("collection30", "collection30", after), "collection30 edit")
 check("heading no latest", shopTagHeading("collection30", null, opens), "collection30 edit")

@@ -10,6 +10,8 @@ export const FESTIVE_HERO = {
   startsAt: "2026-11-30T00:00:00+04:00",
   endsAt: "2026-12-25T23:59:59+04:00",
   collectionTitle: "The Festive Collection",
+  /** /shop?tag= title part: the page's h1 adds an italic "collection". */
+  shopTitle: "The Festive",
 } as const
 
 const toMs = (now: number | Date): number => (typeof now === "number" ? now : now.getTime())
@@ -35,8 +37,10 @@ export function festiveCollectionHref(tag: string | null | undefined): string {
 const sameTag = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 /**
- * /shop?tag= heading. Inside the window the latest collection tag reads
- * "The Festive Collection"; anything else keeps today's "<tag> edit".
+ * /shop?tag= title. The shop h1 renders "{title} <em>collection</em>"
+ * (capitalized), so inside the window the latest collection tag gives
+ * "The Festive" and reads "The Festive Collection"; anything else keeps
+ * today's "<tag> edit".
  */
 export function shopTagHeading(
   tagValue: string,
@@ -44,7 +48,7 @@ export function shopTagHeading(
   now: number | Date,
 ): string {
   if (latestTag && sameTag(tagValue, latestTag) && isFestiveHeroOn(now)) {
-    return FESTIVE_HERO.collectionTitle
+    return FESTIVE_HERO.shopTitle
   }
   return `${tagValue} edit`
 }
