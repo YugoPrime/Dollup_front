@@ -54,16 +54,18 @@ const NIPPLE_COVERS: DoorGift = {
     { id: "variant_01KQPN0ZVQS98MPZ78BBQEFG2T", label: "Brown" },
   ],
 }
-// Red is sold out and deliberately left out.
+// IS2554 "Adjustable Cuffs" (owner, 2026-11-30): the first pick, is2174, sold
+// out and went to draft. The live ADVENT-12 promotion targets the same product.
 const HANDCUFFS: DoorGift = {
-  productId: "prod_01KQPN975A65QJVMVFX47DEXBQ",
+  productId: "prod_01M87DQHP1GDDEJE9KG6VC5JW9",
   name: "handcuffs",
   thumbnail: null,
   adultOnly: true,
   variants: [
-    { id: "variant_01KQPN97642XQH1X9SSF5T3GEN", label: "Pink" },
-    { id: "variant_01M5F22MHPMVVE7PX1Q00PC349", label: "Black" },
-    { id: "variant_01M5F22XWCZ1KS7D0CXTWSYH03", label: "Purple" },
+    { id: "variant_01M87DQHQHFB9490TCJ3AYFDRB", label: "Pink" },
+    { id: "variant_01M87DQHQH8AZCMPFN3F57X7SR", label: "Black" },
+    { id: "variant_01M87DQHQGBMPY2H214KPEQXMP", label: "Purple" },
+    { id: "variant_01M87DQHQHWXJB78TDP3Y7MN6A", label: "Red" },
   ],
 }
 
