@@ -1,0 +1,55 @@
+// The festive homepage hero ("The Festive Collection", look B · champagne
+// baubles). Pure: no React, no Next, safe from server and client.
+//
+// The window carries its own +04:00 offset, so the switch compares absolute
+// instants and the viewer's timezone never matters. The hero switches on the
+// browser clock (HeroShell), like the Black Friday hero, so a cached page
+// changes look on time.
+
+export const FESTIVE_HERO = {
+  startsAt: "2026-11-30T00:00:00+04:00",
+  endsAt: "2026-12-25T23:59:59+04:00",
+  collectionTitle: "The Festive Collection",
+} as const
+
+const toMs = (now: number | Date): number => (typeof now === "number" ? now : now.getTime())
+
+/** True from startsAt to endsAt, both ends included. */
+export function isFestiveHeroOn(now: number | Date): boolean {
+  const t = toMs(now)
+  return t >= Date.parse(FESTIVE_HERO.startsAt) && t <= Date.parse(FESTIVE_HERO.endsAt)
+}
+
+/** Which hero shows. A running mono sale always wins over the festive look. */
+export function heroLook(now: number | Date, saleOn: boolean): "sale" | "festive" | "default" {
+  if (saleOn) return "sale"
+  return isFestiveHeroOn(now) ? "festive" : "default"
+}
+
+/** "Shop the collection" target: the latest collection tag, or new-in. */
+export function festiveCollectionHref(tag: string | null | undefined): string {
+  const t = tag?.trim()
+  return t ? `/shop?tag=${encodeURIComponent(t)}` : "/shop?sort=new"
+}
+
+const sameTag = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/**
+ * /shop?tag= heading. Inside the window the latest collection tag reads
+ * "The Festive Collection"; anything else keeps today's "<tag> edit".
+ */
+export function shopTagHeading(
+  tagValue: string,
+  latestTag: string | null | undefined,
+  now: number | Date,
+): string {
+  if (latestTag && sameTag(tagValue, latestTag) && isFestiveHeroOn(now)) {
+    return FESTIVE_HERO.collectionTitle
+  }
+  return `${tagValue} edit`
+}
+
+/** Dresses lead the festive hero; too few of them → today's mixed tiles. */
+export function pickHeroTiles<T>(dresses: T[], mixed: T[], min = 3): T[] {
+  return dresses.length >= min ? dresses : mixed
+}
