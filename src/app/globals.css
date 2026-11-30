@@ -326,6 +326,8 @@ html[data-consent-known] [data-consent-banner] {
 
 /* Festive hero (look B, until 25 Dec 2026): slow, fine motion, off when the
    visitor asks for reduced motion. See components/home/FestiveHero.tsx. */
+/* Gold foil text rests on its dark gold end; only the sweep is motion. */
+.fx-foil { background-size: 260% 100%; background-position: 100% 0; }
 @media (prefers-reduced-motion: no-preference) {
   .fx-draw { transform-origin: left center; animation: fx-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both; }
   @keyframes fx-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -333,6 +335,6 @@ html[data-consent-known] [data-consent-banner] {
   @keyframes fx-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
   .fx-dust { animation: fx-dust 14s linear infinite; }
   @keyframes fx-dust { 0% { transform: translateY(16px); opacity: 0; } 15% { opacity: 0.85; } 85% { opacity: 0.85; } 100% { transform: translateY(-110px); opacity: 0; } }
-  .fx-foil { background-size: 260% 100%; animation: fx-foil 8s ease-in-out infinite; }
+  .fx-foil { animation: fx-foil 8s ease-in-out infinite; }
   @keyframes fx-foil { 0%, 55% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
 }
