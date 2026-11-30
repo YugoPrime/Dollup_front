@@ -16,11 +16,47 @@ function formatCountdown(ms: number): string {
   return `${Math.floor(totalMin / 60)}h ${totalMin % 60}m`;
 }
 
-function Star({ className }: { className: string }) {
+const SATIN_STOPS =
+  "var(--color-coral-700) 0%, var(--color-coral-500) 26%, var(--color-coral-450) 50%, var(--color-coral-500) 74%, var(--color-coral-700) 100%";
+/** Satin sheen across a ribbon's width: `DOWN` for the vertical ribbon, `ACROSS` for the horizontal one. */
+const SATIN_DOWN = { backgroundImage: `linear-gradient(90deg, ${SATIN_STOPS})` };
+const SATIN_ACROSS = { backgroundImage: `linear-gradient(180deg, ${SATIN_STOPS})` };
+
+function Sparkle({ className }: { className: string }) {
   return (
-    <span aria-hidden="true" className={`absolute z-[2] leading-none text-gold ${className}`}>
-      ★
-    </span>
+    <svg aria-hidden="true" viewBox="0 0 12 12" className={`fill-gold ${className}`}>
+      <path d="M6 0 7.1 4.9 12 6 7.1 7.1 6 12 4.9 7.1 0 6 4.9 4.9Z" />
+    </svg>
+  );
+}
+
+/** Tied bow. The knot sits at 50% across, 34.5% down, so `top` = crossing minus 34.5% of the height. */
+function Bow({ className }: { className: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 80 58"
+      className={`absolute z-[3] overflow-visible drop-shadow-[0_3px_4px_rgba(120,40,28,0.22)] ${className}`}
+    >
+      <path className="fill-coral-700" d="M37 22 23 53l8-4 4 7 8-31ZM43 22l14 31-8-4-4 7-8-31Z" />
+      <path
+        className="fill-coral-500"
+        d="M40 20C30 3 8-1 5 12 2 26 26 31 40 20ZM40 20C50 3 72-1 75 12 78 26 54 31 40 20Z"
+      />
+      <path
+        className="fill-coral-700"
+        opacity=".5"
+        d="M38 20C30 12 17 9 13 14 11 20 26 24 38 20ZM42 20C50 12 63 9 67 14 69 20 54 24 42 20Z"
+      />
+      <path
+        className="fill-none stroke-coral-450"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        opacity=".9"
+        d="M9 10C13 5 22 5 29 9M71 10C67 5 58 5 51 9"
+      />
+      <rect className="fill-coral-500 stroke-coral-700" strokeWidth="1.2" x="33.5" y="12.5" width="13" height="15" rx="5" />
+    </svg>
   );
 }
 
@@ -39,18 +75,19 @@ export function AdventHero({ initialNow }: { initialNow: number }) {
 
   return (
     <section aria-label={`${ADVENT.name}, day ${door.day}`} className="mx-auto w-full max-w-7xl px-3 pt-3 sm:px-6 sm:pt-5">
-      <div className="relative overflow-hidden rounded-2xl bg-blush-200 py-5 pl-4 pr-20 sm:py-7 sm:pl-8 sm:pr-28">
-        {/* ribbon, bow, stars */}
-        <span aria-hidden="true" className="absolute inset-y-0 right-7 z-[1] w-3 bg-coral-500 sm:right-12 sm:w-4" />
-        <span aria-hidden="true" className="absolute right-[18px] top-[7px] z-[3] h-[21px] w-9 sm:right-[38px]">
-          <i className="absolute left-0 top-0 h-[17px] w-[17px] -rotate-[20deg] rounded-[50%_0_50%_50%] border-4 border-coral-500" />
-          <i className="absolute right-0 top-0 h-[17px] w-[17px] rotate-[20deg] rounded-[0_50%_50%_50%] border-4 border-coral-500" />
-          <b className="absolute left-[14px] top-[6px] h-2 w-2 rounded-[3px] bg-coral-700" />
-        </span>
-        <Star className="right-[52px] top-16 text-[11px] sm:right-24" />
-        <Star className="right-2 top-[118px] text-[8px] sm:right-6" />
+      <div className="relative overflow-hidden rounded-2xl bg-blush-200">
+        {/* The vertical ribbon runs the full height, over the countdown strip. Its centre is 34px (sm: 56px) from the right edge. */}
+        <span
+          aria-hidden="true"
+          style={SATIN_DOWN}
+          className="absolute inset-y-0 right-[27px] z-[1] w-3.5 sm:right-[46px] sm:w-5"
+        />
+        <Sparkle className="absolute right-[66px] top-[26px] z-[2] size-2.5 sm:right-[108px] sm:top-10 sm:size-[13px]" />
+        <Sparkle className="absolute right-2 top-[70px] z-[2] size-[7px] sm:right-5 sm:top-[92px] sm:size-[9px]" />
+        {/* Door 24 has no next door, so no strip to tie the bow on: it sits at the top instead. */}
+        {ms === null && <Bow className="right-[5px] top-4 w-[58px] sm:right-4 sm:top-[26px] sm:w-20" />}
 
-        <div className="relative z-[2] max-w-xl">
+        <div className="relative z-[2] box-content max-w-xl pb-[18px] pl-4 pr-20 pt-5 sm:pb-6 sm:pl-8 sm:pr-28 sm:pt-7">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-ink-soft">
             Advent calendar · Day {door.day} of 24
           </p>
@@ -85,18 +122,19 @@ export function AdventHero({ initialNow }: { initialNow: number }) {
             )}
           </div>
         </div>
-      </div>
 
-      {ms !== null && (
-        <div className="mt-2 flex items-center gap-3 rounded-xl border border-blush-200 bg-white px-3 py-2.5">
-          <span aria-hidden="true" className="relative h-8 w-[30px] flex-none overflow-hidden rounded-[7px] bg-blush-100">
-            <span className="absolute inset-y-0 left-1/2 w-[5px] -translate-x-1/2 bg-coral-500" />
-          </span>
-          <p className="text-sm text-ink-soft">
-            Door {door.day + 1} opens in <span className="font-semibold text-ink">{formatCountdown(ms)}</span>
-          </p>
-        </div>
-      )}
+        {ms !== null && (
+          <div className="relative flex items-center gap-2 bg-cream-50/60 pb-3 pl-4 pr-20 pt-[15px] sm:pb-3.5 sm:pl-8 sm:pr-28 sm:pt-[17px]">
+            {/* second ribbon along the top of the strip, bow tied where the two cross */}
+            <span aria-hidden="true" style={SATIN_ACROSS} className="absolute inset-x-0 -top-[3px] h-1.5 sm:-top-1 sm:h-2" />
+            <Bow className="-top-[15.5px] right-[3px] w-[62px] sm:-top-[21px] sm:right-[14px] sm:w-[84px]" />
+            <Sparkle className="size-3 flex-none" />
+            <p className="text-sm text-ink-soft">
+              Door {door.day + 1} opens in <span className="font-semibold text-ink">{formatCountdown(ms)}</span>
+            </p>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
