@@ -338,3 +338,136 @@ html[data-consent-known] [data-consent-banner] {
   .fx-foil { animation: fx-foil 8s ease-in-out infinite; }
   @keyframes fx-foil { 0%, 55% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
 }
+
+/* Advent calendar gift tiles (look A, Dec 2026): wrapping papers, satin
+   ribbons and the opening of today's gift. See components/advent/
+   AdventCalendar.tsx and DoorSheet.tsx. Everything that moves sits under
+   no-preference: with reduced motion the gifts are still wrapped, they just
+   don't move, and the calendar skips the opening. */
+.adv-paper-0,
+.adv-paper-2 {
+  --adv-ribbon: var(--color-coral-400) 0%, var(--color-coral-300) 26%, var(--color-blush-300) 50%, var(--color-coral-300) 74%, var(--color-coral-400) 100%;
+}
+.adv-paper-0 { background-color: var(--color-blush-200); }
+.adv-paper-1 {
+  --adv-ribbon: var(--color-gold) 0%, var(--color-champagne-gold-soft) 28%, var(--color-champagne-100) 50%, var(--color-champagne-gold-soft) 72%, var(--color-gold) 100%;
+  background-color: var(--color-champagne-50);
+  background-image: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in srgb, var(--color-gold) 34%, transparent) 8px 9px);
+}
+.adv-paper-2 {
+  background-color: var(--color-cream-100);
+  background-image: radial-gradient(color-mix(in srgb, var(--color-gold) 60%, transparent) 1px, transparent 1.5px);
+  background-size: 9px 9px;
+}
+.adv-rib-v,
+.adv-rib-h { position: absolute; z-index: 1; }
+.adv-rib-v {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--adv-rw, 9px) / 2);
+  width: var(--adv-rw, 9px);
+  background-image: linear-gradient(90deg, var(--adv-ribbon));
+}
+.adv-rib-h {
+  left: 0;
+  right: 0;
+  top: calc(50% - var(--adv-rw, 9px) / 2);
+  height: var(--adv-rw, 9px);
+  background-image: linear-gradient(180deg, var(--adv-ribbon));
+}
+/* Today's gift: coral satin, and paper in two halves that part when it opens. */
+.adv-wrap {
+  --adv-rw: 11px;
+  --adv-ribbon: var(--color-coral-700) 0%, var(--color-coral-500) 26%, var(--color-coral-450) 50%, var(--color-coral-500) 74%, var(--color-coral-700) 100%;
+}
+.adv-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  background-color: var(--color-blush-200);
+  background-image: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in srgb, white 50%, transparent) 8px 9px);
+}
+.adv-half-l { left: 0; }
+.adv-half-r { right: 0; }
+.adv-dust { position: absolute; left: 50%; top: 50%; z-index: 8; width: 0; height: 0; pointer-events: none; }
+.adv-dust i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2);
+  border-radius: 50%;
+  background: var(--color-gold);
+  opacity: 0;
+}
+.adv-dust .adv-star {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Tiles and the offer panel's lines rise in, one after the other. */
+  .adv-rise { animation: adv-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--adv-i, 0) * 22ms); }
+  .adv-st { animation: adv-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(0.16s + var(--adv-i, 0) * 70ms); }
+  @keyframes adv-rise { from { opacity: 0; transform: translateY(10px); } }
+  .adv-pop { animation: adv-pop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  @keyframes adv-pop { from { opacity: 0; scale: 0.92; } }
+
+  /* Today's gift at rest: it floats, the bow sways, a light sweeps across. */
+  .adv-float { animation: adv-float 4.2s ease-in-out infinite; }
+  @keyframes adv-float { 50% { transform: translateY(-3px); } }
+  .adv-bow {
+    transform-origin: 50% 34.5%;
+    animation: adv-sway 3.8s ease-in-out infinite;
+    transition: transform 0.6s cubic-bezier(0.3, 0, 0.6, 1), opacity 0.45s 0.12s;
+  }
+  @keyframes adv-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+  .adv-wrap::after {
+    content: "";
+    position: absolute;
+    inset: -30%;
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 43%, color-mix(in srgb, white 60%, transparent) 50%, transparent 57%);
+    transform: translateX(-85%);
+    animation: adv-sheen 5s ease-in-out infinite;
+  }
+  @keyframes adv-sheen { 0%, 58% { transform: translateX(-85%); } 100% { transform: translateX(85%); } }
+
+  /* Opening (1.5 s, OPEN_MS in AdventCalendar.tsx): bow off, ribbons away, paper parts, gold dust. */
+  .adv-opening .adv-bow { animation: none; transform: translateY(-34px) rotate(18deg) scale(0.5); opacity: 0; }
+  .adv-opening .adv-wrap::after { animation: none; opacity: 0; }
+  .adv-wrap .adv-rib-v,
+  .adv-wrap .adv-rib-h { transition: transform 0.6s cubic-bezier(0.6, 0, 0.9, 0.5) 0.16s; }
+  .adv-opening .adv-wrap .adv-rib-v { transform: translateY(105%); }
+  .adv-opening .adv-wrap .adv-rib-h { transform: translateX(105%); }
+  .adv-half { transition: transform 0.8s cubic-bezier(0.65, 0, 0.25, 1) 0.5s; }
+  .adv-opening .adv-half-l { transform: translateX(-104%); }
+  .adv-opening .adv-half-r { transform: translateX(104%); }
+  .adv-fade { transition: opacity 0.3s; }
+  .adv-opening .adv-fade { opacity: 0; }
+  .adv-opening .adv-dust i { animation: adv-dust 1.7s cubic-bezier(0.15, 0.6, 0.3, 1) both; animation-delay: var(--d); }
+  @keyframes adv-dust {
+    0% { transform: translate(0, 0) scale(0.3); opacity: 0; }
+    16% { opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; }
+  }
+
+  /* Offer panel: slides up from the bottom on phones, fades up on wider screens. */
+  .adv-backdrop { animation: adv-fade-in 0.4s ease both; }
+  @keyframes adv-fade-in { from { opacity: 0; } }
+  .adv-sheet { animation: adv-sheet-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  @keyframes adv-sheet-up { from { transform: translateY(104%); } }
+  @keyframes adv-sheet-pop { from { opacity: 0; transform: translateY(20px); } }
+  /* Closing (260 ms, CLOSE_MS in DoorSheet.tsx). */
+  .adv-closing .adv-backdrop { animation: adv-fade-out 0.26s ease both; }
+  @keyframes adv-fade-out { to { opacity: 0; } }
+  .adv-closing .adv-sheet { animation: adv-sheet-down 0.26s cubic-bezier(0.5, 0, 0.9, 0.4) both; }
+  @keyframes adv-sheet-down { to { transform: translateY(104%); } }
+  @keyframes adv-sheet-fade { to { opacity: 0; transform: translateY(12px); } }
+  @media (min-width: 640px) {
+    .adv-sheet { animation-name: adv-sheet-pop; }
+    .adv-closing .adv-sheet { animation-name: adv-sheet-fade; }
+  }
+}
