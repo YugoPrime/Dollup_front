@@ -52,8 +52,19 @@ function applicationMethod(door: Door, ids: { categoryIdByHandle: Record<string,
         method: { type: "fixed", target_type: "items", allocation: "each", value: door.amountOff, max_quantity: 99, currency_code: "mur", target_rules },
       }
     }
-    case "happy-hour":
-      return { type: "standard", method: { type: "percentage", target_type: "items", allocation: "across", value: door.percentOff ?? 20 } }
+    case "happy-hour": {
+      const method: Record<string, unknown> = { type: "percentage", target_type: "items", allocation: "across", value: door.percentOff ?? 20 }
+      if (door.excludeCategoryHandles?.length) {
+        const values = door.excludeCategoryHandles.map((h) => {
+          const id = ids.categoryIdByHandle[h]
+          if (!id) throw new Error(`Door ${door.day}: unknown category handle "${h}"`)
+          return id
+        })
+        // "ne" on a list passes only when none of the item's categories is in it.
+        method.target_rules = [{ attribute: "items.product.categories.id", operator: "ne", values }]
+      }
+      return { type: "standard", method }
+    }
     case "free-postage":
       return { type: "standard", method: shippingMethod(SHIPPING_TYPE.postage) }
     case "free-delivery":
