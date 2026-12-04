@@ -54,6 +54,8 @@ check("dress on door 6", doorPrice({ amount: 1025, categoryHandles: ["dresses"] 
 check("dress on door 19", doorPrice({ amount: 1025, categoryHandles: ["dresses"] }, D("2026-12-19T08:00:00Z"))?.price, 875)
 check("floor at 0", doorPrice({ amount: 50, categoryHandles: ["lingerie"] }, D("2026-12-03T08:00:00Z"))?.price, 0)
 check("hh live price", doorPrice({ amount: 975, categoryHandles: ["dresses"] }, D("2026-12-04T16:30:00Z")), { price: 780, tag: "−20% tonight" })
+check("hh live, toys: no price", [doorPrice({ amount: 975, categoryHandles: ["toys"] }, D("2026-12-04T16:30:00Z")), doorPrice({ amount: 975, categoryHandles: ["intimates", "toys"] }, D("2026-12-18T16:30:00Z"))], [null, null])
+check("hh live, After Dark non-toy still prices", doorPrice({ amount: 975, categoryHandles: ["intimates"] }, D("2026-12-04T16:30:00Z"))?.price, 780)
 check("hh not live yet", doorPrice({ amount: 975, categoryHandles: ["dresses"] }, D("2026-12-04T15:30:00Z")), null)
 check("hh live, non-discountable: no price", doorPrice({ amount: 975, categoryHandles: ["dresses"], discountable: false }, D("2026-12-04T16:30:00Z")), null)
 check("hh live, discountable true/unset still prices", [doorPrice({ amount: 975, categoryHandles: [], discountable: true }, D("2026-12-04T16:30:00Z"))?.price, doorPrice({ amount: 975, categoryHandles: [] }, D("2026-12-04T16:30:00Z"))?.price], [780, 780])

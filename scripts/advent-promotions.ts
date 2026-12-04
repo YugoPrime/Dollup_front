@@ -116,7 +116,7 @@ async function listAll(token: string, path: string, key: string, fields: string)
 }
 
 async function resolveCategories(token: string): Promise<Record<string, string>> {
-  const handles = [...new Set(ADVENT.doors.flatMap((d) => d.categoryHandles ?? []))]
+  const handles = [...new Set(ADVENT.doors.flatMap((d) => [...(d.categoryHandles ?? []), ...(d.excludeCategoryHandles ?? [])]))]
   const rows = await listAll(token, "/admin/product-categories", "product_categories", "id,handle")
   const map: Record<string, string> = {}
   for (const r of rows) {

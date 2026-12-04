@@ -9,7 +9,7 @@ function check(label: string, got: unknown, exp: unknown): void {
   if (!pass) { ok = false; console.error("FAIL", { label, got, exp }) }
 }
 
-const ids = { categoryIdByHandle: { dresses: "pcat_D", beachwear: "pcat_B", "bikini-sets": "pcat_BS", "cover-ups": "pcat_CU", "one-pieces": "pcat_OP", lingerie: "pcat_L", pajamas: "pcat_P", "two-piece-outfits": "pcat_T", jumpsuits: "pcat_J" } }
+const ids = { categoryIdByHandle: { dresses: "pcat_D", beachwear: "pcat_B", "bikini-sets": "pcat_BS", "cover-ups": "pcat_CU", "one-pieces": "pcat_OP", lingerie: "pcat_L", pajamas: "pcat_P", "two-piece-outfits": "pcat_T", jumpsuits: "pcat_J", toys: "pcat_TOY" } }
 const am = (p: DoorPromotion | null) => p!.promotion.application_method as Record<string, unknown>
 check("door 7 has no promotion", buildDoorPromotion(doorOfDay(7), ids), null)
 check("21 promotions", ADVENT.doors.map((d) => buildDoorPromotion(d, ids)).filter(Boolean).length, 21)
@@ -20,7 +20,8 @@ check("door 6 fixed each mur", [am(p6).type, am(p6).allocation, am(p6).value, am
 check("door 6 targets children", (am(p6).target_rules as PromotionRule[])[0].values, ["pcat_B", "pcat_BS", "pcat_CU", "pcat_OP"])
 const p11 = buildDoorPromotion(doorOfDay(11), ids)
 check("hh window", [p11!.campaign.starts_at, p11!.campaign.ends_at], ["2026-12-11T20:00:00+04:00", "2026-12-11T21:59:59+04:00"])
-check("hh 20% no targets", [am(p11).type, am(p11).value, am(p11).target_rules], ["percentage", 20, undefined])
+check("hh 20% leaves out toys", [am(p11).type, am(p11).value, am(p11).target_rules], ["percentage", 20, [{ attribute: "items.product.categories.id", operator: "ne", values: ["pcat_TOY"] }]])
+check("all 3 happy hours leave out toys", [4, 11, 18].map((d) => (am(buildDoorPromotion(doorOfDay(d), ids)).target_rules as PromotionRule[])[0].values), [["pcat_TOY"], ["pcat_TOY"], ["pcat_TOY"]])
 check("delivery target", (am(buildDoorPromotion(doorOfDay(8), ids)).target_rules as PromotionRule[])[0].values, ["sotype_01KN7026VCRHTDZC73438FDJHQ"])
 check("postage target", (am(buildDoorPromotion(doorOfDay(2), ids)).target_rules as PromotionRule[])[0].values, ["sotype_01KN7026VC6CYW8PEDG18X6TA9"])
 const p12 = buildDoorPromotion(doorOfDay(12), ids)

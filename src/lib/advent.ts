@@ -21,6 +21,8 @@ export type Door = {
   percentOff?: number
   gift?: DoorGift
   excludeProductIds?: readonly string[]
+  /** Products in any of these categories get no door discount. */
+  excludeCategoryHandles?: readonly string[]
 }
 export type AdventPhase = "teaser" | "running" | "ended"
 export type DoorState = "locked" | "today" | "past"
@@ -82,7 +84,8 @@ const T = {
   boobTape: { kind: "gift", label: "Free boob tape with any order", detail: "Pick Nude or Black in your bag. Website orders only, while stocks last.", href: "/shop", gift: BOOB_TAPE },
   freePostage: { kind: "free-postage", label: "Free postage", detail: "Registered post anywhere in Mauritius, free on website orders today.", href: "/shop" },
   lingerie75: { kind: "category", label: "Rs 75 off lingerie", detail: "Lingerie and pyjamas, on website orders today.", href: "/shop?category=lingerie", amountOff: 75, categoryHandles: ["lingerie", "pajamas"], excludeProductIds: LINGERIE_EXCLUDED },
-  happyHour: { kind: "happy-hour", label: "Happy hour: 20% off everything", detail: "Tonight 8–10pm only, on website orders.", href: "/shop", percentOff: 20 },
+  // Owner decision 2026-12-04: toys are left out of every happy hour.
+  happyHour: { kind: "happy-hour", label: "Happy hour: 20% off everything", detail: "Tonight 8–10pm only, on website orders. Toys not included.", href: "/shop", percentOff: 20, excludeCategoryHandles: ["toys"] },
   dress100: { kind: "category", label: "Rs 100 off every dress", detail: "Every dress, on website orders today.", href: "/shop?category=dresses", amountOff: 100, categoryHandles: ["dresses"] },
   beachwear100: { kind: "category", label: "Rs 100 off all beachwear", detail: "Bikinis, one-pieces and cover-ups, on website orders today.", href: "/shop?category=beachwear", amountOff: 100, categoryHandles: ["beachwear", "bikini-sets", "cover-ups", "one-pieces"] },
   doublePoints: { kind: "double-points", label: "Double points", detail: "Double Doll Rewards points on website orders today. Sign in before you check out to collect.", href: "/shop" },
@@ -188,6 +191,7 @@ export function doorPrice(
   if (p.discountable === false) return null
   const door = todaysDoor(now)
   if (!door) return null
+  if (p.categoryHandles.some((h) => door.excludeCategoryHandles?.includes(h))) return null
   if (door.kind === "happy-hour") {
     if (happyHourState(door, now) !== "live" || !door.percentOff) return null
     return { price: Math.round(p.amount * (1 - door.percentOff / 100)), tag: `−${door.percentOff}% tonight` }
