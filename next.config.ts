@@ -9,12 +9,15 @@ const apexCutoverEnabled = process.env.APEX_DOMAIN_CUTOVER === "true";
 // (browser side), and the Meta Pixel image beacon. Kept in CSP whether or not
 // NEXT_PUBLIC_GTM_ID is set, so flipping the env var doesn't require another
 // CSP soak. Domains-only — no inline scripts allowed beyond Next's own.
+// Cloudflare Web Analytics: beacon script + where it reports visits.
 const analyticsScriptSrc = [
   "https://www.googletagmanager.com",
   "https://www.google-analytics.com",
   "https://connect.facebook.net",
+  "https://static.cloudflareinsights.com",
 ];
 const analyticsConnectSrc = [
+  "https://cloudflareinsights.com",
   "https://www.googletagmanager.com",
   "https://www.google-analytics.com",
   "https://*.google-analytics.com",

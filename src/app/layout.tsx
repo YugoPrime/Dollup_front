@@ -35,6 +35,10 @@ const SITE_DESCRIPTION =
   "Doll Up Boutique is a Mauritius fashion boutique for dresses, lingerie, beachwear and accessories, delivered island-wide with payment on delivery (cash or Juice).";
 const DEFAULT_OG_IMAGE = "/og-default.jpg";
 const ALLOW_INDEXING = process.env.ALLOW_INDEXING === "true";
+// Cloudflare Web Analytics (Doll Up's own Cloudflare account): cookieless visit
+// counts read by the admin's traffic report. The token is public by design.
+// It follows in-app page changes on its own (History/Navigation API).
+const CF_BEACON = JSON.stringify({ token: "4aea6d96d3db4ed2a4169d47befcb47e" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -148,6 +152,11 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: AGE_BOOTSTRAP_SCRIPT }}
         />
         <TagManager />
+        <script
+          defer
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon={CF_BEACON}
+        />
       </head>
       <body className="min-h-full flex flex-col">
         <TagManagerNoScript />
