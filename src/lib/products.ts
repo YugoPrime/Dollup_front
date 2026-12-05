@@ -1216,6 +1216,12 @@ async function resolveCategoryIds(handle: string): Promise<string[]> {
   return expandCategoryWithDescendants(root.id, all);
 }
 
+/** Ids of these category handles and all their descendants, no duplicates. Unknown handles add nothing. */
+export async function resolveCategoryIdsFor(handles: readonly string[]): Promise<string[]> {
+  const lists = await Promise.all(handles.map((h) => resolveCategoryIds(h.toLowerCase())));
+  return [...new Set(lists.flat())];
+}
+
 function shuffleAndPick<T>(arr: readonly T[], n: number): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
