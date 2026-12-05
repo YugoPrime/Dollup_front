@@ -9,18 +9,27 @@ export type LatestTab = { id: LatestTabSpec["id"]; label: string; viewAll: strin
 
 /**
  * "The latest pieces" with category tabs (WAI-ARIA tabs: arrow keys wrap,
- * Home, End, roving tabIndex). Every panel is rendered on the server; the
- * tabs only switch which one shows. The festive tab reads "New collection"
- * once the festive window ends, on the browser clock.
+ * Home, End, roving tabIndex). The server sends every panel's content, but
+ * only the first panel is drawn at load; the others are drawn the first time
+ * their tab opens (instantly, no fetch). That keeps 24 hidden cards out of the
+ * page's first load, so the first screen stays as fast as before. The festive
+ * tab reads "New collection" once the festive window ends, on the browser clock.
  */
 export function LatestTabs({ tabs, initialNow }: { tabs: LatestTab[]; initialNow: number }) {
   const now = useAdventNow(initialNow);
   const [active, setActive] = useState(0);
+  const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set(tabs.length ? [tabs[0].id] : []));
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const uid = useId();
   if (!tabs.length) return null;
   const current = tabs[Math.min(active, tabs.length - 1)];
   const labelOf = (t: LatestTab) => (t.id === "festive" ? festiveTabLabel(now) : t.label);
+
+  function select(i: number) {
+    setActive(i);
+    const id = tabs[i]?.id;
+    if (id) setDrawn((s) => (s.has(id) ? s : new Set(s).add(id)));
+  }
 
   function onKey(e: KeyboardEvent, i: number) {
     let next: number;
@@ -30,7 +39,7 @@ export function LatestTabs({ tabs, initialNow }: { tabs: LatestTab[]; initialNow
     else if (e.key === "End") next = tabs.length - 1;
     else return;
     e.preventDefault();
-    setActive(next);
+    select(next);
     refs.current[next]?.focus();
   }
 
@@ -70,7 +79,7 @@ export function LatestTabs({ tabs, initialNow }: { tabs: LatestTab[]; initialNow
                 aria-selected={selected}
                 aria-controls={`${uid}-${t.id}-p`}
                 tabIndex={selected ? 0 : -1}
-                onClick={() => setActive(i)}
+                onClick={() => select(i)}
                 onKeyDown={(e) => onKey(e, i)}
                 className={`shrink-0 rounded-full border px-4 py-2 font-sans text-[12px] font-semibold tracking-[0.04em] transition-colors md:px-5 ${
                   selected ? "border-ink bg-ink text-white" : "border-blush-300 bg-white text-ink hover:border-ink"
@@ -90,7 +99,7 @@ export function LatestTabs({ tabs, initialNow }: { tabs: LatestTab[]; initialNow
             hidden={current.id !== t.id}
             className="mt-5 md:mt-7"
           >
-            {t.content}
+            {drawn.has(t.id) ? t.content : null}
           </div>
         ))}
         <Link
