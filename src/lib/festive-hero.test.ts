@@ -41,9 +41,10 @@ check("href fallback", [null, undefined, "", "  "].map(festiveCollectionHref), A
 // title part is "The Festive" and the page reads "The Festive Collection".
 check("heading festive", shopTagHeading("collection30", "collection30", opens), "The Festive")
 check("heading case/space", shopTagHeading("Collection30 ", "collection30", opens), "The Festive")
-check("heading other tag", shopTagHeading("pastel", "collection30", opens), "pastel edit")
-check("heading after window", shopTagHeading("collection30", "collection30", after), "collection30 edit")
-check("heading no latest", shopTagHeading("collection30", null, opens), "collection30 edit")
+check("heading other tag", shopTagHeading("pastel", "collection30", opens), "pastel")
+check("heading after window", shopTagHeading("collection30", "collection30", after), "New")
+check("heading no latest", shopTagHeading("collection30", null, opens), "collection30")
+check("heading latest after window, case/space", shopTagHeading("Collection30 ", "collection30", after), "New")
 check("festive tag", isFestiveCollectionTag("collection30", "collection30", opens), true)
 check("festive tag case/space", isFestiveCollectionTag(" Collection30", "collection30", last), true)
 check("festive tag other", isFestiveCollectionTag("pastel", "collection30", opens), false)
