@@ -1,12 +1,13 @@
+import { Clock, Gift, Star } from "lucide-react";
 import { LoyaltyTeaserStatus } from "@/components/home/LoyaltyTeaserStatus";
 import { formatInt, getLoyaltyRules, type LoyaltyRules } from "@/lib/loyalty-rules";
 
 // Numbers come from the shop's live rules (see loyalty-rules.ts).
 function perks(r: LoyaltyRules) {
   return [
-    { icon: "*", body: `Earn **${r.earnPer100} points** per Rs 100 - redeem from **${formatInt(r.minRedeem)} pts**.` },
-    { icon: "+", body: `**${formatInt(r.welcomeBonus)} points** welcome gift when you sign up.` },
-    { icon: "H", body: "**Early access** to new drops." },
+    { key: "earn", Icon: Star, body: `Earn **${r.earnPer100} points** per Rs 100 - redeem from **${formatInt(r.minRedeem)} pts**.` },
+    { key: "welcome", Icon: Gift, body: `**${formatInt(r.welcomeBonus)} points** welcome gift when you sign up.` },
+    { key: "early", Icon: Clock, body: "**Early access** to new drops." },
   ];
 }
 
@@ -37,11 +38,11 @@ export async function LoyaltyTeaser() {
           <div className="grid gap-3">
             {perks(rules).map((perk) => (
               <div
-                key={perk.icon}
+                key={perk.key}
                 className="flex items-center gap-3.5 rounded-2xl bg-white p-3.5 shadow-[0_2px_6px_rgba(229,96,74,0.06)]"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-coral-500 font-display text-[18px] text-white">
-                  {perk.icon}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-coral-500 text-white">
+                  <perk.Icon aria-hidden className="size-[18px]" strokeWidth={1.6} />
                 </span>
                 <p className="font-sans text-[12px] leading-[1.4] text-ink md:text-[13px]">
                   {renderPerk(perk.body)}

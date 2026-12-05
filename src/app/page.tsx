@@ -83,7 +83,6 @@ export default async function HomePage() {
       <Suspense fallback={<ProductRailSkeleton />}>
         <LingerieAfterDark shelfDay={shelfDay} />
       </Suspense>
-      <EssentialsBundleBanner />
       <Suspense fallback={<CategoryIconSkeleton />}>
         <CategoryIcons />
       </Suspense>
@@ -93,6 +92,7 @@ export default async function HomePage() {
         initialActive={salePhase(new Date(), salesOfMonthConfig) === "active"}
         initialPeak={salePhase(new Date(), salesOfMonthConfig.peak) === "active"}
       />
+      <EssentialsBundleBanner />
       <Suspense fallback={<EssentialsSkeleton />}>
         <BabeEssentialsSection />
       </Suspense>
