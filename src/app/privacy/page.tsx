@@ -101,6 +101,7 @@ export default function PrivacyPage() {
               <li><strong>Functional:</strong> to remember your preferences (region, recently viewed).</li>
               <li><strong>Analytics:</strong> to understand which pages people use most so we can improve them. We don&apos;t use ad-tracking cookies.</li>
             </ul>
+            <p>We also count visits with Cloudflare Web Analytics. It sets no cookies and doesn&apos;t identify you: it records the page, the site you came from, your type of device and your country.</p>
             <p>You can disable cookies in your browser, but some parts of the site (cart, checkout, login) won&apos;t work without the necessary ones.</p>
           </Section>
 

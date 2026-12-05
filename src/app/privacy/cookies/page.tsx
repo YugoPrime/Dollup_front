@@ -66,6 +66,11 @@ export default function CookiePreferencesPage() {
                 </dd>
               </div>
             </dl>
+            <p className="mt-4">
+              Separately, we count visits with Cloudflare Web Analytics. It sets
+              no cookies and doesn&apos;t identify you, so it runs whatever you
+              choose here.
+            </p>
           </section>
 
           <section>
