@@ -16,6 +16,7 @@ import {
 import { AdventSection } from "@/components/home/AdventSection";
 import { DoorShelf } from "@/components/home/DoorShelf";
 import { LatestPieces } from "@/components/home/LatestPieces";
+import { LingerieAfterDark } from "@/components/home/LingerieAfterDark";
 import { ReassuranceStrip } from "@/components/home/ReassuranceStrip";
 import { adventNowMs, todaysDoor } from "@/lib/advent";
 import { festiveCollectionHref, isFestiveHeroOn, pickHeroTiles } from "@/lib/festive-hero";
@@ -78,6 +79,9 @@ export default async function HomePage() {
       </Suspense>
       <Suspense fallback={<ProductRailSkeleton />}>
         <LatestPieces latest={latest} shelfDay={shelfDay} initialNow={now} />
+      </Suspense>
+      <Suspense fallback={<ProductRailSkeleton />}>
+        <LingerieAfterDark shelfDay={shelfDay} />
       </Suspense>
       <EssentialsBundleBanner />
       <Suspense fallback={<CategoryIconSkeleton />}>
