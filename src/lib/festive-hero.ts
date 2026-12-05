@@ -47,17 +47,19 @@ export function isFestiveCollectionTag(
 
 /**
  * /shop?tag= title. The shop h1 renders "{title} <em>collection</em>"
- * (capitalized), so inside the window the latest collection tag gives
- * "The Festive" and reads "The Festive Collection"; anything else keeps
- * today's "<tag> edit".
+ * (capitalized). The latest collection tag reads "The Festive Collection"
+ * inside the window and "New Collection" after it; any other tag reads
+ * "<Tag> Collection".
  */
 export function shopTagHeading(
   tagValue: string,
   latestTag: string | null | undefined,
   now: number | Date,
 ): string {
-  if (isFestiveCollectionTag(tagValue, latestTag, now)) return FESTIVE_HERO.shopTitle
-  return `${tagValue} edit`
+  if (latestTag && sameTag(tagValue, latestTag)) {
+    return isFestiveHeroOn(now) ? FESTIVE_HERO.shopTitle : "New"
+  }
+  return tagValue
 }
 
 /** Dresses lead the festive hero; too few of them → today's mixed tiles. */
