@@ -28,6 +28,7 @@ import {
   normalizeSearchToken,
 } from "@/lib/search-text";
 import { applyAfterDarkScope, isAfterDark, type AfterDarkScope } from "@/lib/after-dark";
+import { pickExampleCode } from "@/lib/shop-tips";
 
 export const SHOP_FACETS_CACHE_TAG = "shop-facets";
 export const PRODUCTS_CACHE_TAG = "products";
@@ -1116,6 +1117,22 @@ const cachedCategoryHandlesWithStock = unstable_cache(
   ["category-handles-with-stock-v2"],
   // 5 min — stock barely moves faster than that and the cache auto-busts on
   // `revalidateTag(PRODUCTS_CACHE_TAG)` whenever a product mutates.
+  { tags: [PRODUCTS_CACHE_TAG], revalidate: 300 },
+);
+
+// The example code in the header search box and the /shop tip: the newest
+// in-stock piece with a code handle ("is2573" → "IS2573"), so the example
+// always opens a real product. The old fixed "IS2123" had been removed.
+export async function getSearchExampleCode(): Promise<string | null> {
+  return cachedSearchExampleCode();
+}
+
+const cachedSearchExampleCode = unstable_cache(
+  async (): Promise<string | null> => {
+    const { products } = await listProducts({ limit: 24, order: "-created_at" });
+    return pickExampleCode(products.map((p) => p.handle));
+  },
+  ["search-example-code-v1"],
   { tags: [PRODUCTS_CACHE_TAG], revalidate: 300 },
 );
 

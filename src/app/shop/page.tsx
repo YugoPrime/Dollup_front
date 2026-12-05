@@ -12,12 +12,14 @@ import {
   getLatestCollectionTag,
   getShopFacets,
   getCategoryHandlesWithStock,
+  getSearchExampleCode,
   parseSearchQuery,
 } from "@/lib/products";
 import { ProductCard } from "@/components/ProductCard";
 import { ShopFilterSidebar } from "@/components/shop/ShopFilterSidebar";
 import { ShopSortDropdown } from "@/components/shop/ShopSortDropdown";
 import { ShopMobileClient } from "@/components/shop/ShopMobileClient";
+import { ShopTips } from "@/components/shop/ShopTips";
 import { OptimisticGrid, OptimisticCardSlot } from "@/components/shop/OptimisticGrid";
 import { AFTER_DARK_CATEGORY_HANDLES } from "@/lib/products-order";
 import { AFTER_DARK_PATH, afterDarkRedirect } from "@/lib/after-dark";
@@ -101,10 +103,11 @@ export default async function ShopPage({
   const priceMax = sp.price_max ? Number(sp.price_max) : undefined;
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
 
-  const [allCategories, latestCollection, stockedHandlesSet] = await Promise.all([
+  const [allCategories, latestCollection, stockedHandlesSet, exampleCode] = await Promise.all([
     listCategories(),
     getLatestCollectionTag().catch(() => null),
     getCategoryHandlesWithStock().catch(() => new Set<string>()),
+    getSearchExampleCode().catch(() => null),
   ]);
   // Serialize to array so it crosses the client boundary cleanly. Empty set ⇒
   // upstream Medusa hiccup; the components fall back to "show everything" when
@@ -300,6 +303,14 @@ export default async function ShopPage({
         categories={shopCategories}
         stockedHandles={stockedHandles}
         facets={facets}
+      />
+
+      {/* Help bubbles for a shopper's first visits: search a code, filter by size/colour. */}
+      <ShopTips
+        exampleCode={exampleCode}
+        hasQuery={!!q}
+        hasSizeOrColor={!!(sizeFilter?.length || colorFilter?.length)}
+        hasProducts={products.length > 0}
       />
 
       <div className="mx-auto grid max-w-[1280px] gap-6 px-4 pb-[72px] pt-3 md:grid-cols-[260px_1fr] md:items-start md:px-8 md:pb-12 md:pt-6">
