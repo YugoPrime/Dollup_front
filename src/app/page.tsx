@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import {
   listFeatured,
   listHeroDresses,
-  listProducts,
   listEssentials,
   listSaleProducts,
   getLatestCollectionTag,
@@ -16,17 +15,16 @@ import {
 } from "@/components/home/HeroBento";
 import { AdventSection } from "@/components/home/AdventSection";
 import { DoorShelf } from "@/components/home/DoorShelf";
+import { LatestPieces } from "@/components/home/LatestPieces";
 import { ReassuranceStrip } from "@/components/home/ReassuranceStrip";
 import { adventNowMs, todaysDoor } from "@/lib/advent";
 import { festiveCollectionHref, isFestiveHeroOn, pickHeroTiles } from "@/lib/festive-hero";
-import { TrendingRail } from "@/components/home/TrendingRail";
 import { CategoryIcons } from "@/components/home/CategoryIcons";
 import { SalesOfTheMonth } from "@/components/home/SalesOfTheMonth";
 import { EssentialsBundleBanner } from "@/components/home/EssentialsBundleBanner";
 import { salesOfMonthConfig } from "@/lib/sales-of-month";
 import { salePhase } from "@/lib/sale-campaign";
 import { sanitizeRichText } from "@/lib/sanitize-html";
-import { NewArrivalsRail } from "@/components/home/NewArrivalsRail";
 import { LoyaltyTeaser } from "@/components/home/LoyaltyTeaser";
 import { MysteryBoxTeaser } from "@/components/home/MysteryBoxTeaser";
 import { MysteryBoxGate } from "@/components/events/MysteryBoxGate";
@@ -57,14 +55,10 @@ export function generateMetadata(): Metadata {
   };
 }
 
-type LatestCollection = Awaited<ReturnType<typeof getLatestCollectionTag>>;
-type LatestCollectionPromise = Promise<LatestCollection>;
-
 export default async function HomePage() {
-  const latestCollectionPromise = getLatestCollectionTag().catch(() => null);
-  // Festive hero button: the latest collection tag (same cached lookup as the
-  // trending rail), or new-in when there is none.
-  const latest = await latestCollectionPromise;
+  // The latest collection tag: the festive hero button and the Festive tab, or
+  // new-in when there is none.
+  const latest = await getLatestCollectionTag().catch(() => null);
   // One render time for every section that depends on the day; the browser
   // decides again on its own clock (useAdventNow), so a cached page is never stale.
   const now = adventNowMs();
@@ -82,15 +76,12 @@ export default async function HomePage() {
       <Suspense fallback={null}>
         <DoorShelf day={shelfDay} initialNow={now} />
       </Suspense>
-      <EssentialsBundleBanner />
       <Suspense fallback={<ProductRailSkeleton />}>
-        <TrendingRailSection latestCollectionPromise={latestCollectionPromise} />
+        <LatestPieces latest={latest} shelfDay={shelfDay} initialNow={now} />
       </Suspense>
+      <EssentialsBundleBanner />
       <Suspense fallback={<CategoryIconSkeleton />}>
         <CategoryIcons />
-      </Suspense>
-      <Suspense fallback={<ProductRailSkeleton />}>
-        <NewArrivalsSection latestCollectionPromise={latestCollectionPromise} />
       </Suspense>
       <SalesOfTheMonth
         descriptionHtml={sanitizeRichText(salesOfMonthConfig.description)}
@@ -143,58 +134,6 @@ async function HeroProductMosaic() {
           return [];
         });
   return <HeroBentoProducts products={pickHeroTiles(dresses, featured)} />;
-}
-
-async function TrendingRailSection({
-  latestCollectionPromise,
-}: {
-  latestCollectionPromise: LatestCollectionPromise;
-}) {
-  const [latestCollection, trendingRes] = await Promise.all([
-    latestCollectionPromise,
-    listProducts({ tag: "trending", limit: 10 }).catch(() =>
-      listProducts({ order: "-created_at", limit: 10 }).catch(() => ({
-        products: [],
-        count: 0,
-        region: null!,
-      })),
-    ),
-  ]);
-  return (
-    <TrendingRail
-      products={trendingRes.products}
-      latestCollectionTag={latestCollection?.value ?? null}
-    />
-  );
-}
-
-async function NewArrivalsSection({
-  latestCollectionPromise,
-}: {
-  latestCollectionPromise: LatestCollectionPromise;
-}) {
-  // New Arrivals is recency-driven, not gated on a collectionN tag. The store's
-  // import pipeline doesn't always apply a `collectionN` tag to a fresh drop, so
-  // gating on the "latest collection tag" left the homepage stuck on the previous
-  // tagged collection while /shop (which sorts by created_at) showed the new one.
-  // Sorting by created_at mirrors /shop?sort=new, so whatever is genuinely newest
-  // surfaces here with no per-launch code edit. The latest collection tag is still
-  // resolved for the "New" badge on products that do carry it.
-  const [latestCollection, newArrivalsRes] = await Promise.all([
-    latestCollectionPromise,
-    listProducts({ order: "-created_at", limit: 16 }).catch(() => ({
-      products: [],
-      count: 0,
-      region: null!,
-    })),
-  ]);
-
-  return (
-    <NewArrivalsRail
-      products={newArrivalsRes.products}
-      latestCollectionTag={latestCollection?.value ?? null}
-    />
-  );
 }
 
 async function BabeEssentialsSection() {
