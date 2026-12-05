@@ -12,8 +12,9 @@ import { spotlightCopy } from "@/lib/sale-spotlight";
  * The homepage hero frame. While a "mono" sale runs (sale-spotlight.ts) it is
  * white with the sale copy. Otherwise, inside the festive window
  * (festive-hero.ts, until 25 Dec) it is look B (champagne + baubles) with
- * `festiveCopy` (`festiveCopyCompact` while the advent card shows, 1–24 Dec),
- * and after that the blush hero with `defaultCopy`. The section carries
+ * `festiveCopyAdvent` while an advent door is open (1–24 Dec: its second
+ * button jumps to the gift box below) and `festiveCopy` otherwise, and after
+ * that the blush hero with `defaultCopy`. The section carries
  * `data-festive` so the server-rendered tiles restyle through CSS.
  * Decided with the same browser clock as the promo bar (useAdventNow), so a
  * cached page switches back by itself when the sale ends, and
@@ -24,14 +25,14 @@ export function HeroShell({
   initialNow,
   defaultCopy,
   festiveCopy,
-  festiveCopyCompact,
+  festiveCopyAdvent,
   children,
 }: {
   initialNow: number;
   defaultCopy: ReactNode;
-  /** Festive copy, full and compact (phones under the advent card). */
+  /** Festive copy: plain, and with the "Unwrap today’s door" button (1–24 Dec). */
   festiveCopy: ReactNode;
-  festiveCopyCompact: ReactNode;
+  festiveCopyAdvent: ReactNode;
   children: ReactNode;
 }) {
   const now = useAdventNow(initialNow);
@@ -69,7 +70,7 @@ export function HeroShell({
         {spotlight ? (
           <SaleHeroCopy copy={spotlight} />
         ) : festive ? (
-          todaysDoor(now) != null ? festiveCopyCompact : festiveCopy
+          todaysDoor(now) != null ? festiveCopyAdvent : festiveCopy
         ) : (
           defaultCopy
         )}

@@ -14,8 +14,8 @@ import {
   HeroBentoProducts,
   HeroBentoProductSkeleton,
 } from "@/components/home/HeroBento";
-import { AdventHero } from "@/components/advent/AdventHero";
-import { adventNowMs } from "@/lib/advent";
+import { AdventSection } from "@/components/home/AdventSection";
+import { adventNowMs, todaysDoor } from "@/lib/advent";
 import { festiveCollectionHref, isFestiveHeroOn, pickHeroTiles } from "@/lib/festive-hero";
 import { TrendingRail } from "@/components/home/TrendingRail";
 import { CategoryIcons } from "@/components/home/CategoryIcons";
@@ -63,15 +63,18 @@ export default async function HomePage() {
   // Festive hero button: the latest collection tag (same cached lookup as the
   // trending rail), or new-in when there is none.
   const latest = await latestCollectionPromise;
+  // One render time for every section that depends on the day; the browser
+  // decides again on its own clock (useAdventNow), so a cached page is never stale.
+  const now = adventNowMs();
 
   return (
     <>
-      <AdventHero initialNow={adventNowMs()} />
-      <HeroBento initialNow={adventNowMs()} collectionHref={festiveCollectionHref(latest?.value)}>
+      <HeroBento initialNow={now} collectionHref={festiveCollectionHref(latest?.value)}>
         <Suspense fallback={<HeroBentoProductSkeleton />}>
           <HeroProductMosaic />
         </Suspense>
       </HeroBento>
+      {todaysDoor(now) && <AdventSection initialNow={now} />}
       <EssentialsBundleBanner />
       <Suspense fallback={<ProductRailSkeleton />}>
         <TrendingRailSection latestCollectionPromise={latestCollectionPromise} />

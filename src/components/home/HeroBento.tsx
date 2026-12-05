@@ -49,8 +49,10 @@ export function HeroBento({
   return (
     <HeroShell
       initialNow={initialNow}
-      festiveCopy={<FestiveCopy collectionHref={collectionHref} compact={false} />}
-      festiveCopyCompact={<FestiveCopy collectionHref={collectionHref} compact />}
+      festiveCopy={<FestiveCopy collectionHref={collectionHref} />}
+      festiveCopyAdvent={
+        <FestiveCopy collectionHref={collectionHref} adventHref="#advent-calendar" adventLabel="Unwrap today’s door" />
+      }
       defaultCopy={
         <div>
           <p className="mb-3.5 font-sans text-[11px] font-bold uppercase tracking-[0.22em] text-ink-soft">

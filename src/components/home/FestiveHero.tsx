@@ -92,27 +92,25 @@ export function BaubleDecor() {
 }
 
 /**
- * "The Festive Collection" copy. `compact` (phones while the advent card
- * sits above the hero, 1–24 Dec): no paragraph and a smaller title below md,
- * so the photos start higher. md and up is unchanged.
+ * "The Festive Collection" copy. The second button is the advent calendar:
+ * while a door is open (1–24 Dec) HeroBento points it at the gift box below
+ * the hero ("Unwrap today’s door" → #advent-calendar), otherwise /advent.
  */
 export function FestiveCopy({
   collectionHref,
-  compact,
+  adventHref = "/advent",
+  adventLabel = "Advent calendar",
 }: {
   collectionHref: string;
-  compact: boolean;
+  adventHref?: string;
+  adventLabel?: string;
 }) {
   return (
     <div className="relative z-[2]">
       <p className="flex items-center gap-2 font-sans text-[11px] font-bold uppercase tracking-[0.24em] text-[#946A3B]">
         <span aria-hidden>✦</span> Christmas is coming <span aria-hidden>✦</span>
       </p>
-      <h1
-        className={`mt-4 font-display leading-[0.95] tracking-[-1.2px] text-ink md:text-[70px] ${
-          compact ? "text-[38px]" : "text-[50px]"
-        }`}
-      >
+      <h1 className="mt-4 font-display text-[50px] leading-[0.95] tracking-[-1.2px] text-ink md:text-[70px]">
         The Festive
         <br />
         <em className="fx-foil bg-[linear-gradient(100deg,#946A3B_0%,#946A3B_40%,#E2C48E_50%,#946A3B_60%,#946A3B_100%)] bg-clip-text pr-2 text-transparent">
@@ -120,14 +118,10 @@ export function FestiveCopy({
         </em>
       </h1>
       <span aria-hidden className="fx-draw mt-5 block h-px w-28 bg-[#D4B47A]" />
-      <p
-        className={`mt-4 max-w-[360px] font-sans text-[14px] leading-[1.55] text-ink-soft ${
-          compact ? "hidden md:block" : ""
-        }`}
-      >
+      <p className="mt-4 max-w-[360px] font-sans text-[14px] leading-[1.55] text-ink-soft">
         New dresses, lingerie &amp; beachwear for the party season, just landed. Delivered island-wide, pay on delivery.
       </p>
-      <div className={`flex flex-wrap gap-3 ${compact ? "mt-4 md:mt-6" : "mt-6"}`}>
+      <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href={collectionHref}
           className="hero-cta group relative overflow-hidden rounded-full bg-ink px-6 py-3.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-white shadow-[0_6px_16px_rgba(26,18,18,0.18)] transition-colors hover:bg-ink-soft"
@@ -137,10 +131,10 @@ export function FestiveCopy({
           </span>
         </Link>
         <Link
-          href="/advent"
+          href={adventHref}
           className="rounded-full border border-ink/70 bg-white/60 px-6 py-3.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-ink transition-colors hover:bg-ink hover:text-white"
         >
-          Advent calendar
+          {adventLabel}
         </Link>
       </div>
     </div>
