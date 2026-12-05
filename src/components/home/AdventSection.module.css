@@ -9,6 +9,8 @@
 .section :where(a) { color: inherit; text-decoration: none; }
 .section :where(button,a):focus-visible { outline: 2px solid #edd6a6; outline-offset: 4px; }
 .section { --wine: #4a171e; --champagne: #edd6a6; position: relative; overflow: hidden; background: var(--wine); color: var(--color-cream); scroll-margin-top: 148px; }
+/* The hero jump focuses the section (tabIndex -1) so the next Tab starts in the gift box; no ring on the whole band. */
+.section:focus { outline: none; }
 .content { position: relative; max-width: 1280px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; padding: 55px 40px 45px; }
 .eyebrow { display: flex; align-items: center; gap: 9px; color: var(--champagne); font-size: .75rem; font-weight: 500; letter-spacing: .13em; text-transform: uppercase; }
 .copy h2 { margin: 24px 0; font-family: var(--font-display); font-size: clamp(2.8rem, 4.4vw, 4.2rem); font-weight: 400; line-height: 1.09; letter-spacing: -.035em; }

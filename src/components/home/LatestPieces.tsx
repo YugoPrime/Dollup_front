@@ -1,7 +1,7 @@
 import type { HttpTypes } from "@medusajs/types";
 import { ProductCard } from "@/components/ProductCard";
 import { LatestTabs } from "@/components/home/LatestTabs";
-import { doorShelfProducts } from "@/lib/home-data";
+import { doorShelfProducts, lingerieRowProducts } from "@/lib/home-data";
 import { HOME_LIMITS, hasPhoto, latestTabSpecs, withoutIds, type LatestTabSpec } from "@/lib/home-sections";
 import { listProducts, resolveCategoryIdsFor, type ListProductsArgs } from "@/lib/products";
 
@@ -22,8 +22,8 @@ function ProductGrid({ products, latestTag }: { products: Product[]; latestTag: 
 /**
  * "The latest pieces": Festive (the latest collection tag, dresses first,
  * lingerie last), Dresses, Beachwear, All new; newest first, 8 per tab with a
- * photo, minus the pieces already in today's door row. Empty tabs are left
- * out; no tab left → nothing.
+ * photo, minus the pieces already in today's door row and the "New lingerie"
+ * row below. Empty tabs are left out; no tab left → nothing.
  */
 export async function LatestPieces({
   latest,
@@ -35,13 +35,14 @@ export async function LatestPieces({
   initialNow: number;
 }) {
   const specs = latestTabSpecs(latest);
-  const [dresses, lingerie, beachwear, doorRow] = await Promise.all([
+  const [dresses, lingerie, beachwear, doorRow, lingerieRow] = await Promise.all([
     resolveCategoryIdsFor(["dresses"]).catch(() => []),
     resolveCategoryIdsFor(["lingerie"]).catch(() => []),
     resolveCategoryIdsFor(["beachwear"]).catch(() => []),
     shelfDay == null ? Promise.resolve([] as Product[]) : doorShelfProducts(shelfDay),
+    lingerieRowProducts(shelfDay),
   ]);
-  const doorIds = new Set(doorRow.map((p) => p.id));
+  const shownElsewhere = new Set([...doorRow, ...lingerieRow].map((p) => p.id));
   const categoryIds = { dresses, beachwear };
 
   function argsFor(t: LatestTabSpec): ListProductsArgs | null {
@@ -63,11 +64,12 @@ export async function LatestPieces({
     specs.map(async (t) => {
       const args = argsFor(t);
       if (!args) return [];
-      const res = await listProducts({ ...args, order: "-created_at", limit: 18 }).catch((err) => {
+      // 40: room for 8 after up to 16 pieces shown elsewhere and photo-less ones (the catalog is filtered in memory).
+      const res = await listProducts({ ...args, order: "-created_at", limit: 40 }).catch((err) => {
         console.error(`LatestPieces ${t.id} failed:`, err);
         return { products: [] as Product[] };
       });
-      return withoutIds(res.products, doorIds).filter(hasPhoto).slice(0, HOME_LIMITS.tab);
+      return withoutIds(res.products, shownElsewhere).filter(hasPhoto).slice(0, HOME_LIMITS.tab);
     }),
   );
 

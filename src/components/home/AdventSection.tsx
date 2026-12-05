@@ -94,7 +94,7 @@ export function AdventSection({ initialNow }: { initialNow: number }) {
   const miniDays = Array.from({ length: 5 }, (_, index) => firstMiniDay + index);
 
   return (
-    <section id="advent-calendar" className={styles.section} aria-labelledby={`${resultId}-title`}>
+    <section id="advent-calendar" tabIndex={-1} className={styles.section} aria-labelledby={`${resultId}-title`}>
       <div className={styles.ambientStars} aria-hidden="true"><i>✧</i><i>✦</i><i>✧</i><i>✦</i><i>✧</i></div>
       <div className={styles.content}>
         <div className={styles.copy}>

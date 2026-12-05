@@ -1,13 +1,9 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import type { HttpTypes } from "@medusajs/types";
 import { ProductCard } from "@/components/ProductCard";
 import { AFTER_DARK_PATH } from "@/lib/after-dark";
-import { doorShelfProducts } from "@/lib/home-data";
-import { HOME_LIMITS, hasPhoto, withoutIds } from "@/lib/home-sections";
-import { getLatestCollectionTag, listProducts, resolveCategoryIdsFor } from "@/lib/products";
-
-type Product = HttpTypes.StoreProduct;
+import { lingerieRowProducts } from "@/lib/home-data";
+import { getLatestCollectionTag } from "@/lib/products";
 
 const WINE_BG =
   "bg-[radial-gradient(ellipse_at_50%_30%,color-mix(in_srgb,var(--color-champagne-gold)_20%,transparent),transparent_62%),linear-gradient(to_bottom,var(--color-wine-800),var(--color-wine-950))]";
@@ -47,19 +43,10 @@ function AfterDarkTile() {
  * the last tile. Computer: 4 lingerie + the tile. Phone: swipe row, 6 + the tile.
  */
 export async function LingerieAfterDark({ shelfDay }: { shelfDay: number | null }) {
-  const [ids, doorRow, latest] = await Promise.all([
-    resolveCategoryIdsFor(["lingerie"]).catch(() => [] as string[]),
-    shelfDay == null ? Promise.resolve([] as Product[]) : doorShelfProducts(shelfDay),
+  const [items, latest] = await Promise.all([
+    lingerieRowProducts(shelfDay),
     getLatestCollectionTag().catch(() => null),
   ]);
-  if (!ids.length) return null;
-  const res = await listProducts({ category: ids, order: "-created_at", limit: 20 }).catch((err) => {
-    console.error("LingerieAfterDark failed:", err);
-    return { products: [] as Product[] };
-  });
-  const items = withoutIds(res.products, new Set(doorRow.map((p) => p.id)))
-    .filter(hasPhoto)
-    .slice(0, HOME_LIMITS.lingerie);
   if (!items.length) return null;
   const tag = latest?.value ?? null;
 
