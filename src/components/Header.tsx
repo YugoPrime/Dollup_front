@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { navLinks, filterNavLinksByStockedHandles, type NavLink } from "@/lib/nav";
 import { adventNowMs } from "@/lib/advent";
-import { getCategoryHandlesWithStock } from "@/lib/products";
+import { getCategoryHandlesWithStock, getSearchExampleCode } from "@/lib/products";
 import { HeaderNavItem } from "@/components/header/HeaderNavItem";
 import { HeaderSearchDesktop } from "@/components/header/HeaderSearch";
 import { HeaderSearchMobileOverlay } from "@/components/header/HeaderSearchMobileOverlay";
@@ -19,12 +19,15 @@ export async function Header() {
   const now = adventNowMs();
   const allLinks = navLinks(now);
   let visibleNav: NavLink[] = allLinks;
-  try {
-    const stocked = await getCategoryHandlesWithStock();
-    visibleNav = filterNavLinksByStockedHandles(allLinks, stocked);
-  } catch (err) {
-    console.error("Header nav stock-filter failed; using full list:", err);
-  }
+  const [stocked, exampleCode] = await Promise.all([
+    getCategoryHandlesWithStock().catch((err) => {
+      console.error("Header nav stock-filter failed; using full list:", err);
+      return null;
+    }),
+    // The search box's code example: a real piece in stock, or no code at all.
+    getSearchExampleCode().catch(() => null),
+  ]);
+  if (stocked) visibleNav = filterNavLinksByStockedHandles(allLinks, stocked);
   return (
     <HeaderShell className="sticky top-0 z-[100] border-b border-blush-400 bg-white">
       <PromoBar initialNow={now} />
@@ -48,7 +51,7 @@ export async function Header() {
           ))}
         </nav>
 
-        <HeaderSearchDesktop />
+        <HeaderSearchDesktop exampleCode={exampleCode} />
 
         {/* Desktop-only icon cluster — wishlist/account/cart live in the mobile bottom bar */}
         <div className="hidden items-center gap-1 md:flex">
@@ -70,7 +73,7 @@ export async function Header() {
             hamburger component renders its dropdown drawer as a sibling
             (fragment), so it must stay a direct child of this row. */}
         <div className="ml-auto flex items-center md:hidden">
-          <HeaderSearchMobileOverlay />
+          <HeaderSearchMobileOverlay exampleCode={exampleCode} />
         </div>
         <HeaderMobileMenu navLinks={visibleNav} />
       </div>

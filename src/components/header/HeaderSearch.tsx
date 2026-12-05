@@ -1,17 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { searchHints } from "@/lib/shop-tips";
 
-const SEARCH_HINTS = [
-  "Red dress",
-  "Dress in size S",
-  "IS2123",
-  "Bikini set",
-  "Lingerie",
-];
-
-function useAnimatedHint(active: boolean): string {
+function useAnimatedHint(active: boolean, hints: string[]): string {
   const [text, setText] = useState("");
   const idxRef = useRef(0);
   const charRef = useRef(0);
@@ -24,12 +17,12 @@ function useAnimatedHint(active: boolean): string {
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      setText(SEARCH_HINTS[0]);
+      setText(hints[0]);
       return;
     }
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
-      const phrase = SEARCH_HINTS[idxRef.current];
+      const phrase = hints[idxRef.current % hints.length];
       if (phaseRef.current === "typing") {
         if (charRef.current < phrase.length) {
           charRef.current++;
@@ -48,7 +41,7 @@ function useAnimatedHint(active: boolean): string {
           setText(phrase.slice(0, charRef.current));
           timer = setTimeout(tick, 30);
         } else {
-          idxRef.current = (idxRef.current + 1) % SEARCH_HINTS.length;
+          idxRef.current = (idxRef.current + 1) % hints.length;
           phaseRef.current = "typing";
           timer = setTimeout(tick, 200);
         }
@@ -56,17 +49,18 @@ function useAnimatedHint(active: boolean): string {
     };
     timer = setTimeout(tick, 800);
     return () => clearTimeout(timer);
-  }, [active]);
+  }, [active, hints]);
 
   return text;
 }
 
-export function HeaderSearchDesktop() {
+export function HeaderSearchDesktop({ exampleCode }: { exampleCode: string | null }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const animatedHint = useAnimatedHint(!focused && q === "");
+  const hints = useMemo(() => searchHints(exampleCode), [exampleCode]);
+  const animatedHint = useAnimatedHint(!focused && q === "", hints);
   const placeholder = focused || q ? "Search dresses, lingerie, accessories…" : animatedHint || "Search…";
 
   const onSearch = (e: React.FormEvent) => {
@@ -83,6 +77,7 @@ export function HeaderSearchDesktop() {
   return (
     <form
       onSubmit={onSearch}
+      data-shop-tip="search"
       className="hidden max-w-[320px] flex-1 items-center gap-2 rounded-full border border-blush-300 bg-blush-100 px-4 py-2 focus-within:border-coral-500 focus-within:ring-2 focus-within:ring-coral-500/20 md:flex"
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a7773" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">

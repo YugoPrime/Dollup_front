@@ -71,6 +71,7 @@ export function ShopStickyBar({ onOpenFilters }: { onOpenFilters: () => void }) 
     >
       <button
         onClick={onOpenFilters}
+        data-shop-tip="filters"
         className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full border border-blush-400 bg-white py-3 font-sans text-[12px] font-bold uppercase tracking-[0.12em] text-ink active:scale-[0.98]"
       >
         <SlidersHorizontal size={15} aria-hidden="true" />

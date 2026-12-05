@@ -250,7 +250,7 @@ export function ShopFilterSidebar({
       </Group>
 
       {facets.sizes.length > 0 && (
-        <Group label="Size">
+        <Group label="Size" tip="filters">
           <div className="grid grid-cols-4 gap-1.5">
             {facets.sizes.map((s) => {
               const active = hasMulti("size", s);
@@ -282,7 +282,7 @@ export function ShopFilterSidebar({
       )}
 
       {facets.colors.length > 0 && (
-        <Group label="Color">
+        <Group label="Color" tip="filters">
           <div className="flex flex-wrap gap-2">
             {facets.colors.map((c) => {
               const hex = COLOR_HEX[c] ?? "#8a7773";
@@ -339,9 +339,21 @@ export function ShopFilterSidebar({
   );
 }
 
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
+function Group({
+  label,
+  tip,
+  children,
+}: {
+  label: string;
+  /** Marks the group the /shop help bubble points at (ShopTips): Size first, Color if no sizes. */
+  tip?: "filters";
+  children: React.ReactNode;
+}) {
   return (
-    <section className="mb-4 border-b border-blush-100 pb-4 last:mb-0 last:border-0 last:pb-0">
+    <section
+      data-shop-tip={tip}
+      className="mb-4 border-b border-blush-100 pb-4 last:mb-0 last:border-0 last:pb-0"
+    >
       <h4 className="mb-2.5 font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-ink-muted">{label}</h4>
       {children}
     </section>

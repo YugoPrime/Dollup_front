@@ -2,23 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AFTER_DARK_PATH } from "@/lib/after-dark";
+import { searchHints } from "@/lib/shop-tips";
 
 const FocusTrapLayer = dynamic(
   () => import("@/components/a11y/FocusTrapLayer").then((m) => m.FocusTrapLayer),
   { ssr: false, loading: () => null },
 );
 
-const SEARCH_HINTS = [
-  "Red dress",
-  "Dress in size S",
-  "IS2123",
-  "Bikini set",
-  "Lingerie",
-];
-
-function useAnimatedHint(active: boolean): string {
+function useAnimatedHint(active: boolean, hints: string[]): string {
   const [text, setText] = useState("");
   const idxRef = useRef(0);
   const charRef = useRef(0);
@@ -30,12 +23,12 @@ function useAnimatedHint(active: boolean): string {
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      setText(SEARCH_HINTS[0]);
+      setText(hints[0]);
       return;
     }
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
-      const phrase = SEARCH_HINTS[idxRef.current];
+      const phrase = hints[idxRef.current % hints.length];
       if (phaseRef.current === "typing") {
         if (charRef.current < phrase.length) {
           charRef.current++;
@@ -54,7 +47,7 @@ function useAnimatedHint(active: boolean): string {
           setText(phrase.slice(0, charRef.current));
           timer = setTimeout(tick, 30);
         } else {
-          idxRef.current = (idxRef.current + 1) % SEARCH_HINTS.length;
+          idxRef.current = (idxRef.current + 1) % hints.length;
           phaseRef.current = "typing";
           timer = setTimeout(tick, 200);
         }
@@ -62,7 +55,7 @@ function useAnimatedHint(active: boolean): string {
     };
     timer = setTimeout(tick, 800);
     return () => clearTimeout(timer);
-  }, [active]);
+  }, [active, hints]);
 
   return text;
 }
@@ -75,12 +68,13 @@ const QUICK_LINKS = [
   { label: "Sale", href: "/shop?on_sale=1" },
 ];
 
-export function HeaderSearchMobileOverlay() {
+export function HeaderSearchMobileOverlay({ exampleCode }: { exampleCode: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const animatedHint = useAnimatedHint(open && q === "");
+  const hints = useMemo(() => searchHints(exampleCode), [exampleCode]);
+  const animatedHint = useAnimatedHint(open && q === "", hints);
   const placeholder = q ? "Search dresses, lingerie, accessories…" : animatedHint || "Search…";
 
   useEffect(() => {
@@ -109,6 +103,7 @@ export function HeaderSearchMobileOverlay() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Search products"
+        data-shop-tip="search"
         className="flex h-11 w-11 items-center justify-center rounded-md text-ink hover:bg-blush-100 md:hidden"
       >
         <svg
