@@ -25,7 +25,7 @@
 .countdown { border-top: 1px solid #e6c59638; padding-top: 19px; max-width: 310px; }
 .countdown > p { color: #f0dcd6; font-size: .8125rem; margin-bottom: 12px; }
 .countdown > div { display: flex; gap: 26px; }
-.countdown span { min-width: 48px; text-align: center; }
+.countdown > div > span { min-width: 48px; text-align: center; }
 .countdown b { display: block; color: var(--champagne); font-size: 1.65rem; font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: .03em; }
 .countdown small { display: block; font-size: .6875rem; color: #d7bbb4; margin-top: 3px; }
 .calendarVisual { min-width: 0; max-width: 460px; width: 100%; justify-self: end; }
@@ -97,7 +97,7 @@
   .countdown { display: flex; align-items: center; gap: 20px; max-width: none; padding-top: 16px; }
   .countdown > p { margin: 0; max-width: 90px; line-height: 1.5; }
   .countdown > div { gap: 16px; }
-  .countdown span { min-width: 37px; }
+  .countdown > div > span { min-width: 37px; }
   .countdown b { font-size: 1.4rem; }
   .calendarVisual { max-width: none; }
   .giftStage { height: 326px; }

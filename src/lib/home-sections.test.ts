@@ -1,12 +1,14 @@
 // Covers home-sections.ts: which advent door gets a product row on the
 // homepage and its words, the stale-page check, de-duplication between
-// sections, the "latest pieces" tabs and the reassurance strip. Plain script:
+// sections, the "latest pieces" tabs, the reassurance strip and the gift
+// box countdown's spoken words. Plain script:
 // `npx tsx src/lib/home-sections.test.ts`, and again under
 // TZ=America/Los_Angeles.
 //
 // Fixtures are UTC instants; the rules run on Mauritius time (UTC+4).
 import { doorOfDay } from "./advent"
 import {
+  countdownWords,
   doorShelfCopy,
   doorShelfHandles,
   festiveTabLabel,
@@ -58,6 +60,11 @@ check("strip", reassuranceItems(1500), [
   { href: "https://api.whatsapp.com/send?phone=23059416359", title: "Need a size?", line: "WhatsApp us" },
 ])
 check("strip without threshold", [null, undefined, 0].map((v) => reassuranceItems(v)[0].line), [null, null, null])
+check("countdown words", countdownWords(13, 59), "13 hours and 59 minutes")
+check("countdown words: one of each", countdownWords(1, 1), "1 hour and 1 minute")
+check("countdown words: no hours", countdownWords(0, 5), "5 minutes")
+check("countdown words: whole hours", countdownWords(2, 0), "2 hours")
+check("countdown words: last minute", countdownWords(0, 0), "less than a minute")
 
 console.log(ok ? "ALL PASS" : "FAILURES ABOVE")
 if (!ok) process.exit(1)
