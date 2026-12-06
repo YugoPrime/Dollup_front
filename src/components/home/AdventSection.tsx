@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSPrope
 import { Gift, LockKeyhole, RotateCcw, Sparkles } from "lucide-react";
 import { ADVENT, adventNowMs, doorOfDay, doorState, happyHourState, msUntilNextDoor, todaysDoor } from "@/lib/advent";
 import { readPreviewNow } from "@/components/advent/advent-preview-client";
+import { countdownWords } from "@/lib/home-sections";
 import styles from "./AdventSection.module.css";
 
 const PARTICLES = [
@@ -106,8 +107,8 @@ export function AdventSection({ initialNow }: { initialNow: number }) {
             <Link href={ADVENT.path} className={styles.calendarLink}>Explore all 24 doors</Link>
             {opened && <button type="button" className={styles.replay} onClick={() => { setOpenedDay(null); setOpeningDay(null); requestAnimationFrame(() => giftDoorRef.current?.focus({ preventScroll: true })); }}><RotateCcw size={14} aria-hidden /> Wrap it again</button>}
           </div>
-          {time && <div className={styles.countdown} aria-label={`Next door opens in ${Number(time[0])} hours and ${Number(time[1])} minutes`}>
-            <p>{`Door ${today.day + 1} opens in`}</p>
+          {time && <div className={styles.countdown}>
+            <p>{`Door ${today.day + 1} opens in`}<span className="sr-only">{` ${countdownWords(Number(time[0]), Number(time[1]))}`}</span></p>
             <div aria-hidden="true">{time.map((value, index) => <span key={index}><b>{value}</b><small>{["hours", "minutes", "seconds"][index]}</small></span>)}</div>
           </div>}
         </div>
@@ -137,7 +138,7 @@ export function AdventSection({ initialNow }: { initialNow: number }) {
             {opened && <div key={replay} className={styles.burst} aria-hidden="true">{PARTICLES.map(([x, y, rotation], index) => <i key={index} style={{ "--x": `${x}px`, "--y": `${y}px`, "--rotation": `${rotation}deg`, "--delay": `${index * 14}ms` } as CSSProperties}>{index % 3 === 0 ? "✧" : "✦"}</i>)}</div>}
           </div>
           <p className={styles.offerNote} aria-live="polite">{opened ? state === "past" ? "A little look back. This past offer is no longer available." : door.detail : state === "today" ? "A little ribbon. A little magic. A treat just for you." : status}</p>
-          <div className={styles.miniDoors} aria-label="Advent days">
+          <div className={styles.miniDoors} role="group" aria-label="Advent days">
             {miniDays.map((day) => {
               const dayState = doorState(day, now);
               return <button key={day} type="button" onClick={() => selectDoor(day)} disabled={dayState === "locked"} aria-label={`Door ${day}${dayState === "locked" ? `, opens ${day} December` : dayState === "today" ? ", today" : ", past offer"}`} aria-pressed={door.day === day} className={dayState === "today" ? styles.todayMini : ""}><span>{String(day).padStart(2, "0")}</span><small>{dayState === "locked" ? <LockKeyhole size={12} aria-hidden /> : dayState === "today" ? "Today" : "Past"}</small></button>;

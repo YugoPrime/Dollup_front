@@ -87,7 +87,18 @@ export function festiveTabLabel(now: number): string {
   return isFestiveHeroOn(now) ? "Festive" : "New collection"
 }
 
-export type ReassuranceItem = { href: string; title: string; line: string | null }
+/**
+ * What a screen reader says after "Door N opens in" under the gift box (the
+ * digits on screen are hidden from it): "13 hours and 59 minutes",
+ * "1 hour and 1 minute", "5 minutes", "2 hours", "less than a minute".
+ */
+export function countdownWords(hours: number, minutes: number): string {
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
+  const parts = [hours > 0 ? unit(hours, "hour") : null, minutes > 0 ? unit(minutes, "minute") : null].filter(Boolean)
+  return parts.length ? parts.join(" and ") : "less than a minute"
+}
+
+export type ReassuranceItem ={ href: string; title: string; line: string | null }
 
 /** Delivery, payment and WhatsApp; no free-delivery line without a threshold. */
 export function reassuranceItems(freeOverMur: number | null | undefined): ReassuranceItem[] {
