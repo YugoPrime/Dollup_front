@@ -13,13 +13,15 @@ function check(label: string, got: unknown, exp: unknown): void {
 check("0 photos", photoColumnLayout(0).show, false)
 check("1 photo", photoColumnLayout(1).show, false)
 
-// Most pieces: front, back, real photo.
-check("2 photos", photoColumnLayout(2), { show: true, thumbW: 52, thumbH: 66, gap: 10 })
-check("3 photos", photoColumnLayout(3), { show: true, thumbW: 52, thumbH: 66, gap: 10 })
+// Most pieces: front, back, real photo. Never a scroll box: at the 480px hero
+// most phones get, a scrollable 3-photo column moved 6px and trapped the page
+// scroll that started on it (review, 14 Dec).
+check("2 photos", photoColumnLayout(2), { show: true, thumbW: 52, thumbH: 66, gap: 10, scroll: false })
+check("3 photos", photoColumnLayout(3), { show: true, thumbW: 52, thumbH: 66, gap: 10, scroll: false })
 
-// 4 or more: smaller, so the column stays above the dress name.
-check("4 photos", photoColumnLayout(4), { show: true, thumbW: 44, thumbH: 56, gap: 8 })
-check("7 photos", photoColumnLayout(7), { show: true, thumbW: 44, thumbH: 56, gap: 8 })
+// 4 or more: smaller, and the column scrolls if it still doesn't fit above the name.
+check("4 photos", photoColumnLayout(4), { show: true, thumbW: 44, thumbH: 56, gap: 8, scroll: true })
+check("7 photos", photoColumnLayout(7), { show: true, thumbW: 44, thumbH: 56, gap: 8, scroll: true })
 
 console.log(ok ? "ALL PASS" : "FAILURES ABOVE")
 if (!ok) process.exit(1)

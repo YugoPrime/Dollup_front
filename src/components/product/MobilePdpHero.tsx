@@ -567,17 +567,20 @@ export function MobilePdpHero({
         {/* Small photos down the left edge, across from the size rail.
             Customers didn't know they could swipe, so they missed the back
             and real photos (and asked for them by DM). No names: the photo
-            itself says what it is once tapped. Max height keeps 196px clear
-            above the bottom for the name, price and advent door line; with
-            more photos than fit, the column scrolls. */}
+            itself says what it is once tapped. 2-3 photos end 196px above
+            the bottom even on the 480px hero, clear of the name, price and
+            advent door line, so they never scroll. 4+ photos are capped at
+            that line and scroll. */}
         {column.show ? (
           <div
-            className="pointer-events-none absolute left-1.5 top-[60px] flex flex-col overflow-y-auto p-1.5"
+            className={`pointer-events-none absolute left-1.5 top-[60px] flex flex-col p-1.5 ${
+              column.scroll ? "overflow-y-auto" : ""
+            }`}
             style={{
               gap: column.gap,
               // 6px padding (room for the shadows) keeps the photos at 12px /
               // 66px; the box ends 196px above the bottom of the hero.
-              maxHeight: "calc(100% - 256px)",
+              maxHeight: column.scroll ? "calc(100% - 256px)" : undefined,
               scrollbarWidth: "none",
             }}
           >
