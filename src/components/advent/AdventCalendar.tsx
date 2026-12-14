@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { Clock, Gift, Mail, Star, Tag, Truck } from "lucide-react";
+import { Clock, Gift, Mail, Percent, Star, Tag, Truck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import {
   ADVENT,
@@ -33,6 +33,7 @@ const KIND_ICON: Record<DoorKind, LucideIcon> = {
   "free-delivery": Truck,
   gift: Gift,
   "double-points": Star,
+  "website-sunday": Percent,
 };
 
 // Wrapping paper per door. No two neighbours match in the 4-column grid

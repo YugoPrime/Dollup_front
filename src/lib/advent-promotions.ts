@@ -1,6 +1,6 @@
 // Turns each advent door into a Medusa campaign + automatic promotion payload.
 // Pure: no I/O. The owner-run scripts/advent-promotions.ts sends them.
-import { doorCode, doorWindow, type Door } from "./advent"
+import { ADVENT, doorCode, doorWindow, type Door } from "./advent"
 
 export type PromotionRule = { attribute: string; operator: "in" | "eq" | "ne"; values: string[] }
 export type DoorPromotion = {
@@ -88,6 +88,7 @@ function applicationMethod(door: Door, ids: { categoryIdByHandle: Record<string,
       }
     }
     case "double-points":
+    case "website-sunday":
       return null
   }
 }
@@ -122,4 +123,19 @@ export function existingTestCopies(
   const promos = promoCodes.filter((c): c is string => typeof c === "string" && c.startsWith("ADVENT-TEST-"))
   const camps = campaignIdentifiers.filter((c): c is string => typeof c === "string" && c.startsWith("advent-2026-test-door-"))
   return [...promos, ...camps]
+}
+
+/**
+ * Live ADVENT-NN promotions still ACTIVE for a door that no longer has a
+ * promotion of its own (door 20 became Website Sunday on 14 Dec): left on,
+ * it would stack with the weekly 10%.
+ */
+export function staleDoorPromotions(
+  live: readonly { code?: unknown; status?: unknown }[],
+  ids: { categoryIdByHandle: Record<string, string> },
+): string[] {
+  const noPromo = new Set(ADVENT.doors.filter((d) => buildDoorPromotion(d, ids) === null).map((d) => doorCode(d.day)))
+  return live
+    .filter((p) => typeof p.code === "string" && noPromo.has(p.code) && p.status === "active")
+    .map((p) => String(p.code))
 }

@@ -1,7 +1,7 @@
 // Covers the advent promotion payload builder in advent-promotions.ts.
 // Plain script, run with `npx tsx src/lib/advent-promotions.test.ts`.
 import { ADVENT, doorOfDay } from "./advent"
-import { buildDoorPromotion, existingTestCopies, type DoorPromotion, type PromotionRule } from "./advent-promotions"
+import { buildDoorPromotion, staleDoorPromotions, existingTestCopies, type DoorPromotion, type PromotionRule } from "./advent-promotions"
 
 let ok = true
 function check(label: string, got: unknown, exp: unknown): void {
@@ -12,7 +12,8 @@ function check(label: string, got: unknown, exp: unknown): void {
 const ids = { categoryIdByHandle: { dresses: "pcat_D", beachwear: "pcat_B", "bikini-sets": "pcat_BS", "cover-ups": "pcat_CU", "one-pieces": "pcat_OP", lingerie: "pcat_L", pajamas: "pcat_P", "two-piece-outfits": "pcat_T", jumpsuits: "pcat_J", toys: "pcat_TOY" } }
 const am = (p: DoorPromotion | null) => p!.promotion.application_method as Record<string, unknown>
 check("door 7 has no promotion", buildDoorPromotion(doorOfDay(7), ids), null)
-check("21 promotions", ADVENT.doors.map((d) => buildDoorPromotion(d, ids)).filter(Boolean).length, 21)
+check("20 promotions (none for double points or door 20)", ADVENT.doors.map((d) => buildDoorPromotion(d, ids)).filter(Boolean).length, 20)
+check("door 20 has no promotion of its own", buildDoorPromotion(ADVENT.doors[19], ids), null)
 const p6 = buildDoorPromotion(doorOfDay(6), ids)
 check("door 6 campaign", p6!.campaign, { name: "Advent 2026 · Door 06", campaign_identifier: "advent-2026-door-06", starts_at: "2026-12-06T00:00:00+04:00", ends_at: "2026-12-06T23:59:59+04:00" })
 check("door 6 code + rules", [p6!.promotion.code, p6!.promotion.rules], ["ADVENT-06", [{ attribute: "metadata.cart_type", operator: "eq", values: ["instock"] }]])
@@ -35,7 +36,7 @@ const excl = buildDoorPromotion({ ...doorOfDay(5), excludeProductIds: ["prod_X"]
 check("exclusion rule", (am(excl).target_rules as PromotionRule[])[1], { attribute: "items.product_id", operator: "ne", values: ["prod_X"] })
 check("no exclusion by default", (am(p6).target_rules as PromotionRule[]).length, 1)
 const cheapLingerie = { attribute: "items.product_id", operator: "ne", values: ["prod_01KQPN2WDNABFQCAB38CGJCDNB", "prod_01KQPN2XHGX93C7TW51BV9673B"] }
-check("lingerie doors 3 + 20 leave out is1619/is1620", [3, 20].map((d) => (am(buildDoorPromotion(doorOfDay(d), ids)).target_rules as PromotionRule[])[1]), [cheapLingerie, cheapLingerie])
+check("lingerie door 3 leaves out is1619/is1620 (door 20 is Website Sunday now)", (am(buildDoorPromotion(doorOfDay(3), ids)).target_rules as PromotionRule[])[1], cheapLingerie)
 check("lingerie doors still target lingerie + pajamas", (am(buildDoorPromotion(doorOfDay(3), ids)).target_rules as PromotionRule[])[0].values, ["pcat_L", "pcat_P"])
 check("test campaign name", t6!.campaign.name, "Advent 2026 TEST · Door 06")
 check("test group rule", t6!.promotion.rules[1], { attribute: "customer.groups.id", operator: "in", values: ["cusgroup_T"] })
@@ -46,6 +47,10 @@ check("fixed max_quantity", am(p6).max_quantity, 99)
 check("test copies: none", existingTestCopies(["ADVENT-06", null], ["advent-2026-door-06"]), [])
 check("test copies: promo + campaign found", existingTestCopies(["ADVENT-TEST-06", "ADVENT-01"], ["advent-2026-test-door-06", "advent-2026-door-01"]), ["ADVENT-TEST-06", "advent-2026-test-door-06"])
 check("test copies: campaign alone blocks", existingTestCopies([], ["advent-2026-test-door-11"]).length, 1)
+
+// Door 20 became Website Sunday: a live ADVENT-20 left active would stack Rs 100 off lingerie on the 10%.
+check("stale: active ADVENT-20 is flagged", staleDoorPromotions([{ code: "ADVENT-20", status: "active" }, { code: "ADVENT-19", status: "active" }], ids), ["ADVENT-20"])
+check("stale: inactive or missing ADVENT-20 is fine", [staleDoorPromotions([{ code: "ADVENT-20", status: "inactive" }], ids), staleDoorPromotions([], ids)], [[], []])
 
 if (ok) console.log("ALL PASS")
 else process.exit(1)
