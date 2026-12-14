@@ -17,7 +17,7 @@ import { AdventBagLine } from "@/components/advent/AdventBagLine";
 import { useAdventNow } from "@/components/advent/useAdventNow";
 import { shippingDoorFree } from "@/lib/advent";
 import { checkoutTotal } from "@/lib/advent-cart";
-import { sundaySavings } from "@/lib/website-sunday";
+import { checkoutDiscountRows, sundaySavings } from "@/lib/website-sunday";
 
 type Cart = HttpTypes.StoreCart;
 
@@ -246,29 +246,28 @@ export function OrderSummary({
     0,
     (cart.shipping_subtotal ?? 0) - (cart.shipping_total ?? 0),
   );
-  const promoDiscount = hasManualPromo
-    ? Math.max(
-        0,
-        (cart.discount_total ?? 0) -
-          (redeemMeta?.discount_mur ?? 0) -
-          shippingDiscount,
-      )
-    : 0;
   // `itemSubtotal` above is item_total — already net of automatic offers — so
   // lines at full price (350 + 650 + 550) sat over "Subtotal Rs 1,190" with
-  // nothing between. Show the listed sum, then what automatic offers
-  // (bundles, gifts) took off; codes and rewards keep their own rows.
+  // nothing between. Show the listed sum, then what came off: Website Sunday,
+  // automatic offers (bundles, gifts) and codes each keep their own row, and
+  // rewards theirs (checkoutDiscountRows in website-sunday.ts).
   const listedSubtotal = items.reduce(
     (sum, item) => sum + (item.unit_price ?? 0) * item.quantity,
     0,
   );
-  const allOffers = Math.max(
-    0,
-    listedSubtotal - itemSubtotal - promoDiscount - (redeemMeta?.discount_mur ?? 0),
-  );
-  // Website Sunday gets its own row; bundles and gifts keep "Bundle & offers".
-  const sundayDiscount = Math.min(allOffers, sundaySavings(cart));
-  const offersDiscount = allOffers - sundayDiscount;
+  const {
+    sunday: sundayDiscount,
+    offers: offersDiscount,
+    promo: promoDiscount,
+  } = checkoutDiscountRows({
+    listedSubtotal,
+    itemSubtotal,
+    discountTotal: cart.discount_total ?? 0,
+    redeem: redeemMeta?.discount_mur ?? 0,
+    shippingDiscount,
+    hasManualPromo,
+    sunday: sundaySavings(cart),
+  });
 
   return (
     <aside className="order-first lg:sticky lg:top-24 lg:order-none lg:self-start">

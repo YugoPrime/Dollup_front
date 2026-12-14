@@ -67,3 +67,28 @@ export function orderTotalsRows(
   const discount = Math.max(0, subtotal + shippingTotal - total)
   return { subtotal, discount, shipping: shippingTotal, total }
 }
+
+/**
+ * The checkout summary's discount rows. `discountTotal` (Medusa
+ * discount_total) holds every promotion, the Sunday 10% included, plus the
+ * rewards redemption and shipping discounts; with a manual code, the code's
+ * row is what is left after those. Items-side rows always add up:
+ *   sunday + offers + promo + redeem = listedSubtotal − itemSubtotal
+ */
+export function checkoutDiscountRows(a: {
+  listedSubtotal: number
+  itemSubtotal: number
+  discountTotal: number
+  redeem: number
+  shippingDiscount: number
+  hasManualPromo: boolean
+  sunday: number
+}): { sunday: number; offers: number; promo: number } {
+  const promo = a.hasManualPromo
+    ? Math.max(0, a.discountTotal - a.redeem - a.shippingDiscount - a.sunday)
+    : 0
+  const itemsOff = Math.max(0, a.listedSubtotal - a.itemSubtotal - a.redeem)
+  const sunday = Math.min(a.sunday, itemsOff)
+  const offers = Math.max(0, itemsOff - promo - sunday)
+  return { sunday, offers, promo }
+}

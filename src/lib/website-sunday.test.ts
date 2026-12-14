@@ -1,6 +1,7 @@
 // Website Sunday: clock + cart readers. Plain script: `npx tsx src/lib/website-sunday.test.ts`.
 import {
   WEBSITE_SUNDAY,
+  checkoutDiscountRows,
   isWebsiteSunday,
   isWebsiteSundayCode,
   orderTotalsRows,
@@ -52,6 +53,20 @@ check("order rows: no discount", orderTotalsRows([{ unit_price: 325, quantity: 2
   subtotal: 650, discount: 0, shipping: 0, total: 650,
 })
 check("order rows: never negative", orderTotalsRows([{ unit_price: 500, quantity: 1 }], 0, 520).discount, 0)
+
+// Checkout summary rows (review finding: a promo code swallowed the Sunday row).
+check("Sunday + Rs 100 code: own rows", checkoutDiscountRows({
+  listedSubtotal: 975, itemSubtotal: 777, discountTotal: 198, redeem: 0, shippingDiscount: 0, hasManualPromo: true, sunday: 98,
+}), { sunday: 98, offers: 0, promo: 100 })
+check("Sunday only", checkoutDiscountRows({
+  listedSubtotal: 975, itemSubtotal: 877, discountTotal: 98, redeem: 0, shippingDiscount: 0, hasManualPromo: false, sunday: 98,
+}), { sunday: 98, offers: 0, promo: 0 })
+check("Sunday + bundle", checkoutDiscountRows({
+  listedSubtotal: 1300, itemSubtotal: 1080, discountTotal: 220, redeem: 0, shippingDiscount: 0, hasManualPromo: false, sunday: 120,
+}), { sunday: 120, offers: 100, promo: 0 })
+check("code + free delivery + rewards, no Sunday", checkoutDiscountRows({
+  listedSubtotal: 1600, itemSubtotal: 1450, discountTotal: 300, redeem: 50, shippingDiscount: 150, hasManualPromo: true, sunday: 0,
+}), { sunday: 0, offers: 0, promo: 100 })
 
 if (!ok) process.exit(1)
 console.log("website-sunday: all checks passed")
