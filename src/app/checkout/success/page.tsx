@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { HttpTypes } from "@medusajs/types";
 import { clientSdk } from "@/lib/cart-client";
 import { formatPrice } from "@/lib/format";
+import { orderTotalsRows } from "@/lib/website-sunday";
 import { PaymentInstructions } from "@/components/checkout/PaymentInstructions";
 import { sendCapiPurchase, trackPurchase } from "@/lib/analytics";
 import {
@@ -115,6 +116,13 @@ function CheckoutSuccessInner() {
   const paymentMethod = readPaymentMethod(meta);
   const deliveryMethod = readDeliveryMethod(meta);
   const totalLabel = formatPrice(order.total ?? 0, currency);
+  // Listed subtotal, then what offers took off, so the rows add up to the
+  // total (Website Sunday spec 2026-12-14 §5).
+  const rows = orderTotalsRows(
+    (order.items ?? []).map((i) => ({ unit_price: i.unit_price ?? 0, quantity: i.quantity ?? 0 })),
+    order.shipping_total ?? 0,
+    order.total ?? 0,
+  );
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 lg:py-20">
@@ -188,8 +196,14 @@ function CheckoutSuccessInner() {
           <dl className="mt-6 space-y-1.5 font-sans text-sm">
             <div className="flex justify-between text-ink-soft">
               <dt>Subtotal</dt>
-              <dd>{formatPrice(order.item_total ?? 0, currency)}</dd>
+              <dd>{formatPrice(rows.subtotal, currency)}</dd>
             </div>
+            {rows.discount > 0 && (
+              <div className="flex justify-between text-coral-500">
+                <dt>Discount</dt>
+                <dd>-{formatPrice(rows.discount, currency)}</dd>
+              </div>
+            )}
             <div className="flex justify-between text-ink-soft">
               <dt>Shipping</dt>
               <dd>

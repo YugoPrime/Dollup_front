@@ -17,6 +17,7 @@ import { AdventBagLine } from "@/components/advent/AdventBagLine";
 import { useAdventNow } from "@/components/advent/useAdventNow";
 import { shippingDoorFree } from "@/lib/advent";
 import { checkoutTotal } from "@/lib/advent-cart";
+import { sundaySavings } from "@/lib/website-sunday";
 
 type Cart = HttpTypes.StoreCart;
 
@@ -261,10 +262,13 @@ export function OrderSummary({
     (sum, item) => sum + (item.unit_price ?? 0) * item.quantity,
     0,
   );
-  const offersDiscount = Math.max(
+  const allOffers = Math.max(
     0,
     listedSubtotal - itemSubtotal - promoDiscount - (redeemMeta?.discount_mur ?? 0),
   );
+  // Website Sunday gets its own row; bundles and gifts keep "Bundle & offers".
+  const sundayDiscount = Math.min(allOffers, sundaySavings(cart));
+  const offersDiscount = allOffers - sundayDiscount;
 
   return (
     <aside className="order-first lg:sticky lg:top-24 lg:order-none lg:self-start">
@@ -323,6 +327,12 @@ export function OrderSummary({
             <dt>Subtotal</dt>
             <dd>{formatPrice(listedSubtotal, currency)}</dd>
           </div>
+          {sundayDiscount > 0 && (
+            <div className="flex justify-between text-coral-500">
+              <dt>Website Sunday</dt>
+              <dd>-{formatPrice(sundayDiscount, currency)}</dd>
+            </div>
+          )}
           {offersDiscount > 0 && (
             <div className="flex justify-between text-coral-500">
               <dt>Bundle &amp; offers</dt>
