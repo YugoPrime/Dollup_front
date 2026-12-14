@@ -14,6 +14,7 @@ import { ProductAccordion } from "@/components/product/ProductAccordion";
 import { MessageCircle } from "lucide-react";
 import { useAdventPdp } from "@/components/advent/AdventPrice";
 import { restockWhatsAppUrl } from "@/lib/restock";
+import { photoColumnLayout } from "@/lib/photo-column";
 
 type Product = HttpTypes.StoreProduct;
 
@@ -47,8 +48,10 @@ const SIZE_CHART_ANCHOR_ID = "mobile-size-chart";
  * along.
  *
  * Floating overlays on the hero: SKU pill, heart, title, color thumbnails (only
- * when >1 color), a vertical size rail pinned to the right edge, and a "Size
- * chart" pill that scrolls to the chart rendered in the accordion below.
+ * when >1 color), a vertical size rail pinned to the right edge, a column of
+ * small photos on the left edge (tap to jump; replaces the dots, so shoppers
+ * find the back and real photos), and a "Size chart" pill that scrolls to the
+ * chart rendered in the accordion below.
  *
  * Renders only on screens < md (768px). Desktop keeps ProductGallery +
  * ProductBuy + ProductAccordion as before.
@@ -251,6 +254,14 @@ export function MobilePdpHero({
     if (idx !== activeImg)
       setActiveImg(Math.min(idx, Math.max(0, heroImages.length - 1)));
   };
+  // Tapping a small photo slides the big one there; onScroll then moves the
+  // gold edge, the same as a swipe.
+  const goToImage = (i: number) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
+  };
+  const column = photoColumnLayout(heroImages.length);
   useEffect(() => {
     setActiveImg(0);
     scrollerRef.current?.scrollTo({ left: 0 });
@@ -553,20 +564,49 @@ export function MobilePdpHero({
           ) : null}
         </div>
 
-        {/* Page-indicator dots — only when >1 image. Sit just below the
-            top row so they overlap consistent image content rather than
-            sitting on top of skin/background. */}
-        {heroImages.length > 1 ? (
-          <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center gap-1.5">
-            {heroImages.map((_, i) => (
-              <span
-                key={i}
-                className={`h-1.5 rounded-full transition-all ${
-                  i === activeImg ? "w-4 bg-white" : "w-1.5 bg-white/60"
-                }`}
-                style={{ boxShadow: "0 1px 3px rgba(0,0,0,0.35)" }}
-              />
-            ))}
+        {/* Small photos down the left edge, across from the size rail.
+            Customers didn't know they could swipe, so they missed the back
+            and real photos (and asked for them by DM). No names: the photo
+            itself says what it is once tapped. Max height keeps 196px clear
+            above the bottom for the name, price and advent door line; with
+            more photos than fit, the column scrolls. */}
+        {column.show ? (
+          <div
+            className="pointer-events-none absolute left-1.5 top-[60px] flex flex-col overflow-y-auto p-1.5"
+            style={{
+              gap: column.gap,
+              // 6px padding (room for the shadows) keeps the photos at 12px /
+              // 66px; the box ends 196px above the bottom of the hero.
+              maxHeight: "calc(100% - 256px)",
+              scrollbarWidth: "none",
+            }}
+          >
+            {heroImages.map((url, i) => {
+              const active = i === activeImg;
+              return (
+                <button
+                  key={`${url}-${i}`}
+                  type="button"
+                  onClick={() => goToImage(i)}
+                  aria-label={`Photo ${i + 1} of ${heroImages.length}`}
+                  aria-current={active ? "true" : undefined}
+                  className={`pointer-events-auto relative shrink-0 rounded-lg border-2 shadow-[0_2px_8px_rgba(0,0,0,0.22)] transition-colors ${
+                    active ? "border-champagne-gold" : "border-white/90"
+                  }`}
+                  style={{ width: column.thumbW, height: column.thumbH }}
+                >
+                  <span className="absolute inset-0 overflow-hidden rounded-md">
+                    <Image
+                      src={url}
+                      alt=""
+                      fill
+                      sizes={`${column.thumbW}px`}
+                      className="object-cover object-top"
+                    />
+                  </span>
+                </button>
+              );
+            })}
           </div>
         ) : null}
       </div>
