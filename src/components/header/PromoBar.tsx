@@ -6,6 +6,7 @@ import { AdventPreviewBadge } from "@/components/advent/AdventPreviewBadge";
 import { SaleTickerBar } from "@/components/sale/SaleTickerBar";
 import { adventBarCopy, adventBarKey } from "@/lib/advent";
 import { saleBarCopy } from "@/lib/sale-campaign";
+import { websiteSundayBarCopy } from "@/lib/website-sunday";
 import { spotlightCopy } from "@/lib/sale-spotlight";
 
 const ARROW = " →";
@@ -42,7 +43,10 @@ export function PromoBar({ initialNow }: { initialNow: number }) {
       </>
     );
   }
-  const { lead, href, tail } = saleBarCopy(now) ?? adventBarCopy(adventBarKey(now));
+  // A running sale leads; on a Mauritius Sunday the Website Sunday line wins
+  // over the advent bar (spec 2026-12-14 §5).
+  const { lead, href, tail } =
+    saleBarCopy(now) ?? websiteSundayBarCopy(now) ?? adventBarCopy(adventBarKey(now));
   return (
     <>
       <div className="flex items-center justify-center gap-x-3 gap-y-0.5 bg-coral-500 px-4 py-1.5 text-center text-[12px] font-medium tracking-normal text-white md:flex-wrap md:px-6 md:tracking-wider">

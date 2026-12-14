@@ -2,7 +2,9 @@
 // its Mauritius-time rules. Client-safe (checkout.ts imports only types).
 import { muDateParts, shippingOptionToDeliveryMethod } from "./checkout"
 
-export type DoorKind = "category" | "happy-hour" | "free-postage" | "free-delivery" | "gift" | "double-points"
+// "website-sunday": door 20 (Sun 20 Dec) is the first Website Sunday; its 10% comes
+// from the weekly WEBSITE-SUNDAY promotion (website-sunday.ts), not a door promotion.
+export type DoorKind = "category" | "happy-hour" | "free-postage" | "free-delivery" | "gift" | "double-points" | "website-sunday"
 export type DoorGift = {
   productId: string
   name: string
@@ -94,7 +96,7 @@ const T = {
   nippleCovers: { kind: "gift", label: "Free nipple covers with any order", detail: "Pick Nude or Brown in your bag. Website orders only, while stocks last.", href: "/shop", gift: NIPPLE_COVERS },
   handcuffs: { kind: "gift", label: "Free handcuffs with any order (18+)", detail: "Add them in your bag. 18+ only, website orders, while stocks last.", href: "/shop", gift: HANDCUFFS },
   dress150: { kind: "category", label: "Rs 150 off every dress", detail: "Bonus weekend: every dress, on website orders today.", href: "/shop?category=dresses", amountOff: 150, categoryHandles: ["dresses"] },
-  lingerie100: { kind: "category", label: "Rs 100 off lingerie", detail: "Bonus weekend: lingerie and pyjamas, on website orders today.", href: "/shop?category=lingerie", amountOff: 100, categoryHandles: ["lingerie", "pajamas"], excludeProductIds: LINGERIE_EXCLUDED },
+  websiteSunday: { kind: "website-sunday", label: "10% off everything", detail: "Website Sunday: 10% off your bag, on website orders today. Toys not included.", href: "/shop" },
   beachDay: { kind: "category", label: "Rs 100 off all beachwear", detail: "Christmas Day is a beach day. On website orders today.", href: "/shop?category=beachwear", amountOff: 100, categoryHandles: ["beachwear", "bikini-sets", "cover-ups", "one-pieces"] },
 } satisfies Record<string, Template>
 
@@ -102,7 +104,7 @@ const LINEUP: readonly Template[] = [
   T.boobTape, T.freePostage, T.lingerie75, T.happyHour, T.dress100, T.beachwear100,
   T.doublePoints, T.freeDelivery, T.twoPiece100, T.nippleCovers, T.happyHour, T.handcuffs,
   T.dress100, T.doublePoints, T.freeDelivery, T.freePostage, T.beachwear100, T.happyHour,
-  T.dress150, T.lingerie100, T.doublePoints, T.boobTape, T.freeDelivery, T.beachDay,
+  T.dress150, T.websiteSunday, T.doublePoints, T.boobTape, T.freeDelivery, T.beachDay,
 ]
 
 export const ADVENT: {

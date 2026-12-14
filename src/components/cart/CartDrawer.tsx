@@ -11,6 +11,7 @@ import { cartTypeOf } from "@/lib/cart-type";
 import { cartHasEssentialsBundle } from "@/lib/essentials-bundle";
 import { adventNowMs, shippingDoorFree, todaysDoor } from "@/lib/advent";
 import { isAdventGiftLine } from "@/lib/advent-cart";
+import { sundaySavings } from "@/lib/website-sunday";
 import { lockBodyScroll } from "@/lib/scroll-lock";
 import { AdventBagLine } from "@/components/advent/AdventBagLine";
 import { useAdventNow } from "@/components/advent/useAdventNow";
@@ -41,6 +42,9 @@ export function CartDrawer() {
     0,
   );
   const discountTotal = Math.max(0, subtotal - itemsPayable);
+  // Website Sunday gets its own row; the rest stays under "Offers & gifts".
+  const sundayOff = Math.min(discountTotal, sundaySavings(cart));
+  const otherOffers = discountTotal - sundayOff;
   const bundleFreeShipping = cartHasEssentialsBundle(items);
 
   // Medusa's free-delivery rule checks the discounted item total.
@@ -321,14 +325,26 @@ export function CartDrawer() {
                   1,450 and the customer couldn't reconcile the two. */}
               {discountTotal > 0 && (
                 <>
-                  <div className="mb-1 flex items-center justify-between">
-                    <span className="font-sans text-sm font-medium text-coral-500">
-                      Offers &amp; gifts
-                    </span>
-                    <span className="font-sans text-[15px] font-bold text-coral-500">
-                      −{formatPrice(discountTotal, currency)}
-                    </span>
-                  </div>
+                  {sundayOff > 0 && (
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="font-sans text-sm font-medium text-coral-500">
+                        Website Sunday
+                      </span>
+                      <span className="font-sans text-[15px] font-bold text-coral-500">
+                        −{formatPrice(sundayOff, currency)}
+                      </span>
+                    </div>
+                  )}
+                  {otherOffers > 0 && (
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="font-sans text-sm font-medium text-coral-500">
+                        Offers &amp; gifts
+                      </span>
+                      <span className="font-sans text-[15px] font-bold text-coral-500">
+                        −{formatPrice(otherOffers, currency)}
+                      </span>
+                    </div>
+                  )}
                   <div className="mb-1 mt-2 flex items-center justify-between border-t border-blush-100 pt-2">
                     <span className="font-sans text-sm font-semibold text-ink">Total</span>
                     <span className="font-sans text-[17px] font-bold">

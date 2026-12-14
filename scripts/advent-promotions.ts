@@ -10,7 +10,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { ADVENT, doorCode, doorWindow, type Door } from "../src/lib/advent"
-import { buildDoorPromotion, existingTestCopies, type DoorPromotion, type PromotionRule } from "../src/lib/advent-promotions"
+import { buildDoorPromotion, existingTestCopies, staleDoorPromotions, type DoorPromotion, type PromotionRule } from "../src/lib/advent-promotions"
 
 type Json = Record<string, unknown>
 type Mode = "dry" | "verify" | "apply" | "test" | "cleanup-test" | "delete"
@@ -212,7 +212,13 @@ async function verify(token: string, ids: Record<string, string>): Promise<boole
     const bad = compare(p, row)
     if (bad.length) { console.log(`MISMATCH  ${p.promotion.code}: ${bad.join("; ")}`); good = false } else console.log(`OK        ${p.promotion.code}`)
   }
-  console.log(good ? "VERIFY: all 21 OK" : "VERIFY: problems found")
+  // Door 20 became Website Sunday (14 Dec): its old ADVENT-20 must not stay active.
+  for (const code of staleDoorPromotions([...live.values()], { categoryIdByHandle: ids })) {
+    console.log(`STALE     ${code} is active but its door has no promotion now: set it inactive`)
+    good = false
+  }
+  const n = allPayloads(ids).length
+  console.log(good ? `VERIFY: all ${n} OK` : "VERIFY: problems found")
   return good
 }
 
