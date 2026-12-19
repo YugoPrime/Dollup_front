@@ -51,6 +51,7 @@ check("double points", ADVENT.doors.filter((d) => d.kind === "double-points").ma
 check("never intimates", ADVENT.doors.some((d) => d.categoryHandles?.includes("intimates")), false)
 check("bikini on door 6", doorPrice({ amount: 1000, categoryHandles: ["bikini-sets"] }, D("2026-12-06T08:00:00Z")), { price: 900, tag: "−Rs 100 today" })
 check("dress on door 6", doorPrice({ amount: 1025, categoryHandles: ["dresses"] }, D("2026-12-06T08:00:00Z")), null)
+check("door 22 is the nipple covers gift", [doorOfDay(22).kind, doorOfDay(22).gift?.productId], ["gift", "prod_01KQPN0ZV4VXMTY4DVRFWSVZ34"])
 check("door 19 is the boob tape gift, no dress price", [doorOfDay(19).kind, doorOfDay(19).gift?.productId, doorPrice({ amount: 1025, categoryHandles: ["dresses"] }, D("2026-12-19T08:00:00Z"))], ["gift", "prod_01KQPN0YQFEWSA0WXYAQX0N4YF", null])
 check("floor at 0", doorPrice({ amount: 50, categoryHandles: ["lingerie"] }, D("2026-12-03T08:00:00Z"))?.price, 0)
 check("hh live price", doorPrice({ amount: 975, categoryHandles: ["dresses"] }, D("2026-12-04T16:30:00Z")), { price: 780, tag: "−20% tonight" })

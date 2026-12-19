@@ -105,7 +105,8 @@ const LINEUP: readonly Template[] = [
   T.doublePoints, T.freeDelivery, T.twoPiece100, T.nippleCovers, T.happyHour, T.handcuffs,
   T.dress100, T.doublePoints, T.freeDelivery, T.freePostage, T.beachwear100, T.happyHour,
   // Door 19: owner swap 2026-12-19 (Rs 150 off dresses -> free boob tape).
-  T.boobTape, T.websiteSunday, T.doublePoints, T.boobTape, T.freeDelivery, T.beachDay,
+  // Door 22: owner swap 2026-12-19 (boob tape -> nipple covers; door 19 became boob tape).
+  T.boobTape, T.websiteSunday, T.doublePoints, T.nippleCovers, T.freeDelivery, T.beachDay,
 ]
 
 export const ADVENT: {
