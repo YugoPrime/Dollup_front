@@ -22,6 +22,7 @@ Set in Coolify and `.env.local` (gitignored). Pull values from `.env.local` when
 - `NEXT_PUBLIC_DEFAULT_REGION` = `mu`
 - `ALLOW_INDEXING` = `false` before apex launch; set to `true` and redeploy only after `dollupboutique.com` serves this Next app and smoke tests pass.
 - `APEX_DOMAIN_CUTOVER` = `false` before apex launch; set to `true` and redeploy when `shop.dollupboutique.com` and `www.dollupboutique.com` should 301 to `https://dollupboutique.com`.
+- `STOREFRONT_REFRESH_SECRET`: shared with the backend (same name and value there). The backend sends it to `POST /api/catalog-refresh` after every order, so the catalog copies in `src/lib/products.ts` refresh at once instead of within 5 minutes. Unset or shorter than 32 characters: the endpoint answers 404 and the copies refresh only on their 5-minute cycle.
 
 ## CORS gotcha (recurring blocker)
 Any browser-side Medusa call (cart add, region.list, checkout) requires the calling origin in the backend's `STORE_CORS`. If the cart drawer or checkout shows "Failed to fetch", this is the first place to look.

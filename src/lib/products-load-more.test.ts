@@ -60,9 +60,10 @@ function makeProducts(prefix: string, count: number, firstDay: number): FakeProd
 }
 
 function resetCatalogSnapshot() {
-  const state = (globalThis as { __dubCatalogState?: { snapshots: Map<string, unknown> } })
-    .__dubCatalogState;
-  state?.snapshots.clear();
+  const copies = (
+    globalThis as { __dubCatalogCopies?: { list: { snapshots: Map<string, unknown> } } }
+  ).__dubCatalogCopies;
+  copies?.list.snapshots.clear();
 }
 
 describe("listProducts cumulative pages (/shop Load more)", () => {

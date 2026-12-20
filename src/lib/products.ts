@@ -13,6 +13,14 @@ import {
 import { unstable_cache } from "next/cache";
 import { listStoreProducts, sdk } from "./medusa";
 import { getRegion } from "./region";
+import {
+  createSnapshotState,
+  downloadAllPages,
+  readFresh,
+  readStaleWhileRefresh,
+  refreshSnapshot,
+  type SnapshotState,
+} from "./catalog-snapshot";
 import type { HttpTypes } from "@medusajs/types";
 import {
   isMysteryBoxProduct,
@@ -49,107 +57,120 @@ const PRODUCT_LIST_FIELDS =
 const CATALOG_BATCH_SIZE = 100;
 const CATALOG_MAX_BATCHES = 12;
 const CATALOG_REVALIDATE_SECONDS = 300;
+// After a failed catalog download, background refreshes pause this long.
+const CATALOG_RETRY_AFTER_MS = 30_000;
 
-// Single shared catalog snapshot. Previously listProducts, getShopFacets and
-// getCategoryHandlesWithStock each paged through the full catalog (3 × up to
-// 5 sequential round-trips on cache miss). Now one snapshot is fetched per
-// region with parallel batches, held in process memory, and reused by all
-// callers — which derive their result with cheap in-memory filtering.
+// Two in-memory copies of the catalog per region, shared by every request of
+// the long-running `next start` process. Callers derive their result from
+// them with cheap in-memory filtering.
 //
-// Stale-while-revalidate: once a snapshot exists, requests always get it
-// immediately. When it's older than CATALOG_REVALIDATE_SECONDS a background
-// refresh is kicked off (coalesced via inFlightCatalogFetches) and the NEXT
-// request picks up the fresh data. Measured on prod: a blocking refetch is
-// 2–4.5s (548 products × 6 Medusa batches at ~1–1.7s each), which is exactly
-// the "filters feel slow" complaint — only the very first request after a
-// server restart should ever pay it.
-type CatalogSnapshot = {
-  products: HttpTypes.StoreProduct[];
-  fetchedAt: number;
-};
+//  - list (listing fields): listProducts, getShopFacets,
+//    getCategoryHandlesWithStock and the home rails. Stale-while-revalidate:
+//    requests always get it at once; one older than CATALOG_REVALIDATE_SECONDS
+//    is refreshed in the background for the next request. Only the very first
+//    request after a restart waits for the download.
+//  - detail (product-page fields): getProductByHandle. Used only while at most
+//    CATALOG_REVALIDATE_SECONDS old; otherwise the product page asks Medusa
+//    for its product directly, as it always did, while a new copy downloads.
+//    Before this copy, every product page asked Medusa once a minute per
+//    product (873 calls an hour, measured 2026-12-20).
+//
+// An order refreshes both at once (refreshCatalogCopies, called by
+// /api/catalog-refresh). Downloads go one batch at a time (downloadAllPages).
+//
 // Pinned on globalThis because Next can bundle this module into more than one
 // server chunk (page vs route handler); plain module state would then be a
-// separate snapshot per chunk and each would pay its own catalog fetch.
-type CatalogState = {
-  snapshots: Map<string, CatalogSnapshot>;
-  inFlight: Map<string, Promise<HttpTypes.StoreProduct[]>>;
+// separate copy per chunk, and an order refresh made by the route handler
+// would not reach the pages.
+type CatalogCopies = {
+  list: SnapshotState<HttpTypes.StoreProduct[]>;
+  detail: SnapshotState<Map<string, HttpTypes.StoreProduct>>;
 };
-const catalogState: CatalogState = ((
-  globalThis as { __dubCatalogState?: CatalogState }
-).__dubCatalogState ??= {
-  snapshots: new Map(),
-  inFlight: new Map(),
+const catalogCopies: CatalogCopies = ((
+  globalThis as { __dubCatalogCopies?: CatalogCopies }
+).__dubCatalogCopies ??= {
+  list: createSnapshotState(),
+  detail: createSnapshotState(),
 });
-const catalogSnapshots = catalogState.snapshots;
-const inFlightCatalogFetches = catalogState.inFlight;
+const catalogCopyReadOptions = {
+  maxAgeMs: CATALOG_REVALIDATE_SECONDS * 1000,
+  retryAfterMs: CATALOG_RETRY_AFTER_MS,
+};
 
 async function fetchAllStoreProducts(
   regionId: string,
 ): Promise<HttpTypes.StoreProduct[]> {
-  const snapshot = catalogSnapshots.get(regionId);
-  if (snapshot) {
-    const ageMs = Date.now() - snapshot.fetchedAt;
-    if (ageMs > CATALOG_REVALIDATE_SECONDS * 1000) {
-      // Fire-and-forget: the long-running `next start` process keeps the
-      // promise alive after this response finishes. Failures keep the stale
-      // snapshot in place, so a Medusa hiccup degrades to "5-minute-old
-      // catalog" instead of an error page.
-      refreshCatalogSnapshot(regionId).catch(() => {});
-    }
-    return snapshot.products;
-  }
-  return refreshCatalogSnapshot(regionId);
-}
-
-function refreshCatalogSnapshot(
-  regionId: string,
-): Promise<HttpTypes.StoreProduct[]> {
-  const existing = inFlightCatalogFetches.get(regionId);
-  if (existing) return existing;
-
-  const promise = fetchAllStoreProductsUncoalesced(regionId)
-    .then((products) => {
-      catalogSnapshots.set(regionId, { products, fetchedAt: Date.now() });
-      return products;
-    })
-    .finally(() => {
-      if (inFlightCatalogFetches.get(regionId) === promise) {
-        inFlightCatalogFetches.delete(regionId);
-      }
-    });
-  inFlightCatalogFetches.set(regionId, promise);
-  return promise;
-}
-
-async function fetchAllStoreProductsUncoalesced(
-  regionId: string,
-): Promise<HttpTypes.StoreProduct[]> {
-  const first = await listStoreProducts({
-    region_id: regionId,
-    fields: PRODUCT_LIST_FIELDS,
-    limit: CATALOG_BATCH_SIZE,
-    offset: 0,
-  });
-  const total = typeof first.count === "number" ? first.count : first.products.length;
-  if (first.products.length >= total || first.products.length < CATALOG_BATCH_SIZE) {
-    return first.products;
-  }
-  const totalBatches = Math.min(
-    Math.ceil(total / CATALOG_BATCH_SIZE),
-    CATALOG_MAX_BATCHES,
+  return readStaleWhileRefresh(
+    catalogCopies.list,
+    regionId,
+    () => downloadCatalogCopy(regionId, PRODUCT_LIST_FIELDS, "list"),
+    catalogCopyReadOptions,
   );
-  const rest = await Promise.all(
-    Array.from({ length: totalBatches - 1 }, (_, i) =>
-      listStoreProducts({
-        region_id: regionId,
-        fields: PRODUCT_LIST_FIELDS,
-        limit: CATALOG_BATCH_SIZE,
-        offset: (i + 1) * CATALOG_BATCH_SIZE,
-      })
-        .then((r) => r.products),
+}
+
+// The detail copy indexed by handle, or undefined when it is missing or more
+// than CATALOG_REVALIDATE_SECONDS old (a new one then downloads in the
+// background).
+function freshProductDetailCopy(
+  regionId: string,
+): Map<string, HttpTypes.StoreProduct> | undefined {
+  return readFresh(
+    catalogCopies.detail,
+    regionId,
+    () => downloadProductDetailCopy(regionId),
+    catalogCopyReadOptions,
+  );
+}
+
+async function downloadProductDetailCopy(
+  regionId: string,
+): Promise<Map<string, HttpTypes.StoreProduct>> {
+  const products = await downloadCatalogCopy(regionId, PRODUCT_DETAIL_FIELDS, "detail");
+  const byHandle = new Map<string, HttpTypes.StoreProduct>();
+  for (const product of products) {
+    if (product.handle) byHandle.set(product.handle, product);
+  }
+  return byHandle;
+}
+
+async function downloadCatalogCopy(
+  regionId: string,
+  fields: string,
+  label: string,
+): Promise<HttpTypes.StoreProduct[]> {
+  try {
+    return await downloadAllPages(
+      (offset, limit) => listStoreProducts({ region_id: regionId, fields, limit, offset }),
+      { batchSize: CATALOG_BATCH_SIZE, maxBatches: CATALOG_MAX_BATCHES },
+    );
+  } catch (err) {
+    console.warn(`[catalog] ${label} copy download failed: ${(err as Error).message}`);
+    throw err;
+  }
+}
+
+/**
+ * Downloads both catalog copies again, from downloads that start at or after
+ * `since` (a download already running may predate the change). Called when an
+ * order is placed, so the piece it took shows as sold at once instead of
+ * within 5 minutes.
+ */
+export async function refreshCatalogCopies(since: number): Promise<void> {
+  const region = await getRegion();
+  await Promise.all([
+    refreshSnapshot(
+      catalogCopies.list,
+      region.id,
+      () => downloadCatalogCopy(region.id, PRODUCT_LIST_FIELDS, "list"),
+      { notBefore: since },
     ),
-  );
-  return [...first.products, ...rest.flat()];
+    refreshSnapshot(
+      catalogCopies.detail,
+      region.id,
+      () => downloadProductDetailCopy(region.id),
+      { notBefore: since },
+    ),
+  ]);
 }
 
 function getProductCollectionId(p: HttpTypes.StoreProduct): string | null {
@@ -1026,23 +1047,31 @@ export function expandCategoryWithDescendants(
   return [...ids];
 }
 
+// Direct lookup, for what the detail copy can't answer: no copy yet, a copy
+// more than 5 minutes old, or a product published after the copy was made.
 const cachedProductByHandle = unstable_cache(
-  async (handle: string) => {
-    const region = await getRegion();
+  async (handle: string, regionId: string) => {
     const { products } = await listStoreProducts({
       handle,
-      region_id: region.id,
+      region_id: regionId,
       fields: PRODUCT_DETAIL_FIELDS,
       limit: 1,
     });
-    return { product: products?.[0] ?? null, region };
+    return products?.[0] ?? null;
   },
-  ["product-by-handle-v2"],
+  ["product-by-handle-v3"],
   { tags: [PRODUCTS_CACHE_TAG], revalidate: 60 },
 );
 
 export async function getProductByHandle(handle: string) {
-  return cachedProductByHandle(handle);
+  const region = await getRegion();
+  const fromCopy = freshProductDetailCopy(region.id)?.get(handle);
+  // Every request gets its own object, as the data cache gave before: the
+  // copy is shared by all requests and must never be changed by one of them.
+  const product = fromCopy
+    ? structuredClone(fromCopy)
+    : await cachedProductByHandle(handle, region.id);
+  return { product, region };
 }
 
 const cachedCategories = unstable_cache(
