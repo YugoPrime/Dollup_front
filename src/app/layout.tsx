@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Playfair_Display, DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Suspense } from "react";
 import { CartProvider } from "@/components/cart/CartProvider";
@@ -15,18 +15,24 @@ import { AGE_BOOTSTRAP_SCRIPT } from "@/lib/age-gate";
 import { PwaSetup } from "@/components/pwa/PwaSetup";
 import { SalePopup } from "@/components/sale/SalePopup";
 
-const playfair = Playfair_Display({
+// Self-hosted (the same latin files Google Fonts served, SIL OFL, licences in
+// ./fonts). next/font/google fetched them during `next build` and Google
+// sometimes answers with /l/font?kit=… URLs Turbopack can't read
+// (vercel/next.js#99114), which fails Coolify deploys at random.
+const playfair = localFont({
   variable: "--font-playfair",
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
+  src: [
+    { path: "./fonts/playfair-display-latin-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/playfair-display-latin-400-italic.woff2", weight: "400", style: "italic" },
+  ],
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
-const dmSans = DM_Sans({
+// One variable file covers every weight the shop uses.
+const dmSans = localFont({
   variable: "--font-dm-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  src: [{ path: "./fonts/dm-sans-latin.woff2", weight: "400 700", style: "normal" }],
   display: "swap",
 });
 
