@@ -5,6 +5,7 @@ import {
   readFresh,
   readStaleWhileRefresh,
   refreshSnapshot,
+  trimSnapshots,
 } from "./catalog-snapshot";
 
 // A download whose end the test controls, so "while a download is running"
@@ -20,6 +21,24 @@ function deferred<T>() {
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
+
+// A clock the test owns. sleep(ms) first lets everything already scheduled
+// run (other callers arrive "while it waits"), then moves the clock on.
+function fakeTime(start: number) {
+  const time = { now: start, waits: [] as number[] };
+  const clock = () => time.now;
+  const sleep = (ms: number) => {
+    time.waits.push(ms);
+    const until = time.now + ms;
+    return new Promise<void>((resolve) =>
+      setTimeout(() => {
+        time.now = Math.max(time.now, until);
+        resolve();
+      }, 0),
+    );
+  };
+  return { time, clock, sleep };
+}
 
 describe("downloadAllPages", () => {
   it("asks for one batch at a time, never two at once", async () => {
@@ -160,6 +179,90 @@ describe("refreshSnapshot", () => {
     expect(loads).toBe(2);
   });
 
+  it("waits until notBefore when that is still ahead (Medusa's own cache needs a moment after an order)", async () => {
+    const state = createSnapshotState<string>();
+    const { time, clock, sleep } = fakeTime(10_000);
+    let readAt = -1;
+    const load = async () => {
+      readAt = time.now;
+      return "after the order";
+    };
+
+    const snapshot = await refreshSnapshot(state, "reg", load, { clock, sleep, notBefore: 15_000 });
+
+    expect(time.waits).toEqual([5_000]);
+    expect(readAt).toBe(15_000);
+    expect(snapshot.startedAt).toBe(15_000);
+  });
+
+  it("starts an order download no sooner than minGapMs after the previous download began", async () => {
+    const state = createSnapshotState<string>();
+    const { time, clock, sleep } = fakeTime(0);
+    await refreshSnapshot(state, "reg", async () => "routine", { clock });
+
+    time.now = 20_000;
+    const snapshot = await refreshSnapshot(state, "reg", async () => "order", {
+      clock,
+      sleep,
+      notBefore: 25_000,
+      minGapMs: 60_000,
+    });
+
+    expect(snapshot.value).toBe("order");
+    expect(snapshot.startedAt).toBe(60_000);
+  });
+
+  it("serves a burst of orders with one download a minute, each started after the orders it covers", async () => {
+    const state = createSnapshotState<string>();
+    const { time, clock, sleep } = fakeTime(0);
+    const starts: number[] = [];
+    const load = async () => {
+      starts.push(time.now);
+      return `copy@${time.now}`;
+    };
+    // Each order needs a download that starts 5 s after it; at most one a minute.
+    const order = (at: number) => {
+      time.now = Math.max(time.now, at);
+      return refreshSnapshot(state, "reg", load, {
+        clock,
+        sleep,
+        notBefore: at + 5_000,
+        minGapMs: 60_000,
+      });
+    };
+
+    const first = await order(0);
+    // Two more orders while the next download waits for its turn.
+    const second = order(10_000);
+    const third = order(20_000);
+    const [a, b] = await Promise.all([second, third]);
+
+    expect(first.startedAt).toBe(5_000);
+    expect(starts).toEqual([5_000, 65_000]);
+    expect(a.startedAt).toBe(65_000);
+    expect(b.startedAt).toBe(65_000);
+  });
+
+  it("gives an order that comes just before a planned download one of its own, a minute later", async () => {
+    const state = createSnapshotState<string>();
+    const { time, clock, sleep } = fakeTime(0);
+    const starts: number[] = [];
+    const load = async () => {
+      starts.push(time.now);
+      return `copy@${time.now}`;
+    };
+    await refreshSnapshot(state, "reg", load, { clock }); // routine download at 0
+
+    time.now = 10_000;
+    const early = refreshSnapshot(state, "reg", load, { clock, sleep, notBefore: 15_000, minGapMs: 60_000 });
+    time.now = 58_000; // 2 s before the planned start: too close to read its stock yet
+    const late = refreshSnapshot(state, "reg", load, { clock, sleep, notBefore: 63_000, minGapMs: 60_000 });
+
+    expect((await early).startedAt).toBe(60_000);
+    expect((await late).startedAt).toBe(120_000);
+    expect(starts).toEqual([0, 60_000, 120_000]);
+  });
+
   it("keeps the previous copy when a download fails", async () => {
     const state = createSnapshotState<string>();
     await refreshSnapshot(state, "reg", async () => "good copy");
@@ -211,6 +314,30 @@ describe("readFresh (product pages)", () => {
     expect(readFresh(state, "reg", load, opts(300_003))).toBe("new copy");
   });
 
+  it("starts the next download at 4 minutes while still serving the copy until 5", async () => {
+    const state = createSnapshotState<string>();
+    const gate = deferred<string>();
+    let loads = 0;
+    await refreshSnapshot(state, "reg", async () => "copy", { clock: () => 0 });
+    const load = () => {
+      loads += 1;
+      return gate.promise;
+    };
+    const ahead = (now: number) => ({ ...opts(now), refreshAfterMs: 240_000 });
+
+    expect(readFresh(state, "reg", load, ahead(239_000))).toBe("copy");
+    await flush();
+    expect(loads).toBe(0);
+
+    expect(readFresh(state, "reg", load, ahead(241_000))).toBe("copy");
+    await flush();
+    expect(loads).toBe(1);
+
+    gate.resolve("next copy");
+    await flush();
+    expect(readFresh(state, "reg", load, ahead(299_000))).toBe("next copy");
+  });
+
   it("returns nothing and starts the first download when there is no copy yet", async () => {
     const state = createSnapshotState<string>();
     let loads = 0;
@@ -244,6 +371,34 @@ describe("readFresh (product pages)", () => {
     readFresh(state, "reg", failing, opts(31_000));
     await flush();
     expect(loads).toBe(2);
+  });
+});
+
+describe("trimSnapshots (direct product lookups)", () => {
+  async function stateWithKeys(count: number) {
+    const state = createSnapshotState<string>();
+    for (let i = 0; i < count; i++) {
+      await refreshSnapshot(state, `k${i}`, async () => `v${i}`, { clock: () => i * 1_000 });
+    }
+    return state;
+  }
+
+  it("leaves the cache alone while it holds at most maxEntries", async () => {
+    const state = await stateWithKeys(3);
+    trimSnapshots(state, { maxEntries: 3, maxAgeMs: 1, now: 1_000_000 });
+    expect([...state.snapshots.keys()]).toEqual(["k0", "k1", "k2"]);
+  });
+
+  it("drops answers past maxAgeMs once there are too many", async () => {
+    const state = await stateWithKeys(5); // started at 0, 1, 2, 3 and 4 s
+    trimSnapshots(state, { maxEntries: 3, maxAgeMs: 2_000, now: 4_500 });
+    expect([...state.snapshots.keys()]).toEqual(["k3", "k4"]);
+  });
+
+  it("then drops the oldest, when even the fresh ones are too many", async () => {
+    const state = await stateWithKeys(5);
+    trimSnapshots(state, { maxEntries: 3, maxAgeMs: 60_000, now: 4_500 });
+    expect([...state.snapshots.keys()]).toEqual(["k2", "k3", "k4"]);
   });
 });
 
