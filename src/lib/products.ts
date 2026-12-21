@@ -13,6 +13,15 @@ import {
 import { unstable_cache } from "next/cache";
 import { listStoreProducts, sdk } from "./medusa";
 import { getRegion } from "./region";
+import {
+  createSnapshotState,
+  downloadAllPages,
+  readFresh,
+  readStaleWhileRefresh,
+  refreshSnapshot,
+  trimSnapshots,
+  type SnapshotState,
+} from "./catalog-snapshot";
 import type { HttpTypes } from "@medusajs/types";
 import {
   isMysteryBoxProduct,
@@ -49,107 +58,186 @@ const PRODUCT_LIST_FIELDS =
 const CATALOG_BATCH_SIZE = 100;
 const CATALOG_MAX_BATCHES = 12;
 const CATALOG_REVALIDATE_SECONDS = 300;
+// The product-page copy starts its next download at 4 minutes, so with
+// steady traffic it is replaced before it reaches 5 and pages never fall back.
+const PRODUCT_COPY_REFRESH_AFTER_MS = 240_000;
+// After a failed catalog download, background refreshes pause this long.
+const CATALOG_RETRY_AFTER_MS = 30_000;
+// A direct product lookup is reused for at most a minute, never longer.
+const DIRECT_LOOKUP_MAX_AGE_MS = 60_000;
+const DIRECT_LOOKUP_MAX_ENTRIES = 1_000;
+// After an order: Medusa clears its own stock cache from a background event
+// handler, so the copies are read a few seconds later; and in a burst of
+// orders each copy downloads at most once a minute.
+const ORDER_SETTLE_MS = 5_000;
+const ORDER_REFRESH_MIN_GAP_MS = 60_000;
 
-// Single shared catalog snapshot. Previously listProducts, getShopFacets and
-// getCategoryHandlesWithStock each paged through the full catalog (3 × up to
-// 5 sequential round-trips on cache miss). Now one snapshot is fetched per
-// region with parallel batches, held in process memory, and reused by all
-// callers — which derive their result with cheap in-memory filtering.
+// In-memory copies of the catalog per region, shared by every request of the
+// long-running `next start` process. Callers derive their result from them
+// with cheap in-memory filtering.
 //
-// Stale-while-revalidate: once a snapshot exists, requests always get it
-// immediately. When it's older than CATALOG_REVALIDATE_SECONDS a background
-// refresh is kicked off (coalesced via inFlightCatalogFetches) and the NEXT
-// request picks up the fresh data. Measured on prod: a blocking refetch is
-// 2–4.5s (548 products × 6 Medusa batches at ~1–1.7s each), which is exactly
-// the "filters feel slow" complaint — only the very first request after a
-// server restart should ever pay it.
-type CatalogSnapshot = {
-  products: HttpTypes.StoreProduct[];
-  fetchedAt: number;
-};
+//  - list (listing fields): listProducts, getShopFacets,
+//    getCategoryHandlesWithStock and the home rails. Stale-while-revalidate:
+//    requests always get it at once; one older than CATALOG_REVALIDATE_SECONDS
+//    is refreshed in the background for the next request. Only the very first
+//    request after a restart waits for the download.
+//  - detail (product-page fields): getProductByHandle. Used only while at most
+//    CATALOG_REVALIDATE_SECONDS old, refreshed from 4 minutes. Otherwise (cold
+//    start, a quiet spell, a product published since) the product page asks
+//    Medusa directly; those answers (`direct`) are reused for at most a minute.
+//    Before this copy, every product page asked Medusa once a minute per
+//    product (873 calls an hour, measured 2026-12-20).
+//
+// An order refreshes both (refreshCatalogCopies, called by
+// /api/catalog-refresh). Downloads go one batch at a time (downloadAllPages).
+//
 // Pinned on globalThis because Next can bundle this module into more than one
 // server chunk (page vs route handler); plain module state would then be a
-// separate snapshot per chunk and each would pay its own catalog fetch.
-type CatalogState = {
-  snapshots: Map<string, CatalogSnapshot>;
-  inFlight: Map<string, Promise<HttpTypes.StoreProduct[]>>;
+// separate copy per chunk, and an order refresh made by the route handler
+// would not reach the pages.
+type CatalogCopies = {
+  list: SnapshotState<HttpTypes.StoreProduct[]>;
+  detail: SnapshotState<Map<string, HttpTypes.StoreProduct>>;
+  direct: SnapshotState<HttpTypes.StoreProduct | null>;
 };
-const catalogState: CatalogState = ((
-  globalThis as { __dubCatalogState?: CatalogState }
-).__dubCatalogState ??= {
-  snapshots: new Map(),
-  inFlight: new Map(),
+const catalogCopies: CatalogCopies = ((
+  globalThis as { __dubCatalogCopies?: CatalogCopies }
+).__dubCatalogCopies ??= {
+  list: createSnapshotState(),
+  detail: createSnapshotState(),
+  direct: createSnapshotState(),
 });
-const catalogSnapshots = catalogState.snapshots;
-const inFlightCatalogFetches = catalogState.inFlight;
+const catalogCopyReadOptions = {
+  maxAgeMs: CATALOG_REVALIDATE_SECONDS * 1000,
+  retryAfterMs: CATALOG_RETRY_AFTER_MS,
+};
 
 async function fetchAllStoreProducts(
   regionId: string,
 ): Promise<HttpTypes.StoreProduct[]> {
-  const snapshot = catalogSnapshots.get(regionId);
-  if (snapshot) {
-    const ageMs = Date.now() - snapshot.fetchedAt;
-    if (ageMs > CATALOG_REVALIDATE_SECONDS * 1000) {
-      // Fire-and-forget: the long-running `next start` process keeps the
-      // promise alive after this response finishes. Failures keep the stale
-      // snapshot in place, so a Medusa hiccup degrades to "5-minute-old
-      // catalog" instead of an error page.
-      refreshCatalogSnapshot(regionId).catch(() => {});
-    }
-    return snapshot.products;
-  }
-  return refreshCatalogSnapshot(regionId);
-}
-
-function refreshCatalogSnapshot(
-  regionId: string,
-): Promise<HttpTypes.StoreProduct[]> {
-  const existing = inFlightCatalogFetches.get(regionId);
-  if (existing) return existing;
-
-  const promise = fetchAllStoreProductsUncoalesced(regionId)
-    .then((products) => {
-      catalogSnapshots.set(regionId, { products, fetchedAt: Date.now() });
-      return products;
-    })
-    .finally(() => {
-      if (inFlightCatalogFetches.get(regionId) === promise) {
-        inFlightCatalogFetches.delete(regionId);
-      }
-    });
-  inFlightCatalogFetches.set(regionId, promise);
-  return promise;
-}
-
-async function fetchAllStoreProductsUncoalesced(
-  regionId: string,
-): Promise<HttpTypes.StoreProduct[]> {
-  const first = await listStoreProducts({
-    region_id: regionId,
-    fields: PRODUCT_LIST_FIELDS,
-    limit: CATALOG_BATCH_SIZE,
-    offset: 0,
-  });
-  const total = typeof first.count === "number" ? first.count : first.products.length;
-  if (first.products.length >= total || first.products.length < CATALOG_BATCH_SIZE) {
-    return first.products;
-  }
-  const totalBatches = Math.min(
-    Math.ceil(total / CATALOG_BATCH_SIZE),
-    CATALOG_MAX_BATCHES,
+  return readStaleWhileRefresh(
+    catalogCopies.list,
+    regionId,
+    () => downloadCatalogCopy(regionId, PRODUCT_LIST_FIELDS, "list"),
+    catalogCopyReadOptions,
   );
-  const rest = await Promise.all(
-    Array.from({ length: totalBatches - 1 }, (_, i) =>
-      listStoreProducts({
+}
+
+// The detail copy indexed by handle, or undefined when it is missing or more
+// than CATALOG_REVALIDATE_SECONDS old. From 4 minutes on, the next copy
+// downloads in the background.
+function freshProductDetailCopy(
+  regionId: string,
+): Map<string, HttpTypes.StoreProduct> | undefined {
+  return readFresh(
+    catalogCopies.detail,
+    regionId,
+    () => downloadProductDetailCopy(regionId),
+    { ...catalogCopyReadOptions, refreshAfterMs: PRODUCT_COPY_REFRESH_AFTER_MS },
+  );
+}
+
+// Asks Medusa for one product, for what the detail copy can't answer. An
+// answer is reused for at most DIRECT_LOOKUP_MAX_AGE_MS. When Medusa fails,
+// the last answer or the old copy is shown instead of an error page.
+async function lookupProductDirect(
+  handle: string,
+  regionId: string,
+): Promise<HttpTypes.StoreProduct | null> {
+  const key = `${regionId}|${handle}`;
+  const known = catalogCopies.direct.snapshots.get(key);
+  if (known && Date.now() - known.startedAt <= DIRECT_LOOKUP_MAX_AGE_MS) return known.value;
+  try {
+    const { value } = await refreshSnapshot(catalogCopies.direct, key, async () => {
+      const { products } = await listStoreProducts({
+        handle,
         region_id: regionId,
-        fields: PRODUCT_LIST_FIELDS,
-        limit: CATALOG_BATCH_SIZE,
-        offset: (i + 1) * CATALOG_BATCH_SIZE,
-      })
-        .then((r) => r.products),
-    ),
-  );
-  return [...first.products, ...rest.flat()];
+        fields: PRODUCT_DETAIL_FIELDS,
+        limit: 1,
+      });
+      return products?.[0] ?? null;
+    });
+    return value;
+  } catch (err) {
+    const older = catalogCopies.detail.snapshots.get(regionId)?.value.get(handle) ?? known?.value;
+    if (older !== undefined) return older;
+    throw err;
+  } finally {
+    trimSnapshots(catalogCopies.direct, {
+      maxEntries: DIRECT_LOOKUP_MAX_ENTRIES,
+      maxAgeMs: DIRECT_LOOKUP_MAX_AGE_MS,
+      now: Date.now(),
+    });
+  }
+}
+
+async function downloadProductDetailCopy(
+  regionId: string,
+): Promise<Map<string, HttpTypes.StoreProduct>> {
+  const products = await downloadCatalogCopy(regionId, PRODUCT_DETAIL_FIELDS, "detail");
+  const byHandle = new Map<string, HttpTypes.StoreProduct>();
+  for (const product of products) {
+    if (product.handle) byHandle.set(product.handle, product);
+  }
+  return byHandle;
+}
+
+async function downloadCatalogCopy(
+  regionId: string,
+  fields: string,
+  label: string,
+): Promise<HttpTypes.StoreProduct[]> {
+  try {
+    return await downloadAllPages(
+      (offset, limit) => listStoreProducts({ region_id: regionId, fields, limit, offset }),
+      { batchSize: CATALOG_BATCH_SIZE, maxBatches: CATALOG_MAX_BATCHES },
+    );
+  } catch (err) {
+    console.warn(`[catalog] ${label} copy download failed: ${(err as Error).message}`);
+    throw err;
+  }
+}
+
+/**
+ * Downloads both catalog copies again after an order placed at `since`, so the
+ * piece it took shows as sold within seconds instead of within 5 minutes:
+ * from downloads that start ORDER_SETTLE_MS after the order (a download
+ * already running may predate it), the product-page copy first, then the
+ * shop copy, each at most once a minute. Never throws; returns the copies
+ * that failed, which keep their previous contents.
+ */
+export async function refreshCatalogCopies(since: number): Promise<{ failed: string[] }> {
+  let regionId: string;
+  try {
+    regionId = (await getRegion()).id;
+  } catch {
+    return { failed: ["detail", "list"] };
+  }
+  const options = { notBefore: since + ORDER_SETTLE_MS, minGapMs: ORDER_REFRESH_MIN_GAP_MS };
+  const failed: string[] = [];
+  try {
+    await refreshSnapshot(
+      catalogCopies.detail,
+      regionId,
+      () => downloadProductDetailCopy(regionId),
+      options,
+    );
+    // Direct answers may predate the order; the fresh copy answers instead.
+    catalogCopies.direct.snapshots.clear();
+  } catch {
+    failed.push("detail");
+  }
+  try {
+    await refreshSnapshot(
+      catalogCopies.list,
+      regionId,
+      () => downloadCatalogCopy(regionId, PRODUCT_LIST_FIELDS, "list"),
+      options,
+    );
+  } catch {
+    failed.push("list");
+  }
+  return { failed };
 }
 
 function getProductCollectionId(p: HttpTypes.StoreProduct): string | null {
@@ -1026,23 +1114,17 @@ export function expandCategoryWithDescendants(
   return [...ids];
 }
 
-const cachedProductByHandle = unstable_cache(
-  async (handle: string) => {
-    const region = await getRegion();
-    const { products } = await listStoreProducts({
-      handle,
-      region_id: region.id,
-      fields: PRODUCT_DETAIL_FIELDS,
-      limit: 1,
-    });
-    return { product: products?.[0] ?? null, region };
-  },
-  ["product-by-handle-v2"],
-  { tags: [PRODUCTS_CACHE_TAG], revalidate: 60 },
-);
-
+// The product from the detail copy, or else straight from Medusa (see
+// lookupProductDirect). No unstable_cache here: it hands back an entry of any
+// age, and these lookups are now too rare to keep their entries fresh.
 export async function getProductByHandle(handle: string) {
-  return cachedProductByHandle(handle);
+  const region = await getRegion();
+  const product =
+    freshProductDetailCopy(region.id)?.get(handle) ??
+    (await lookupProductDirect(handle, region.id));
+  // Every request gets its own object, as the data cache gave before: these
+  // objects are shared by all requests and must never be changed by one.
+  return { product: product ? structuredClone(product) : null, region };
 }
 
 const cachedCategories = unstable_cache(
