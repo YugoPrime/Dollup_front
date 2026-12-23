@@ -13,6 +13,7 @@ import {
   breakNoticeActive,
   breakTimeframe,
   earliestDeliveryDate,
+  inStockShipsLine,
   isValidDeliveryDate,
   nextValidDeliveryDates,
 } from "./checkout"
@@ -83,6 +84,11 @@ check("timeframe home in window", breakTimeframe("home", at("2026-12-31", 12)), 
 check("timeframe pickup in window", breakTimeframe("pickup", at("2026-12-31", 12)), "From Wed 13 Jan")
 check("timeframe home before", breakTimeframe("home", at("2026-12-31", 11, 59)), null)
 check("timeframe post", breakTimeframe("postRegular", at("2027-01-02", 10)), null)
+
+// Desktop product page stock line (ProductBuy)
+check("ships line 31 Dec 13:00", inStockShipsLine(at("2026-12-31", 13)), "In stock · Ships from Thu 14 Jan")
+check("ships line 31 Dec 11:59", inStockShipsLine(at("2026-12-31", 11, 59)), "In stock · Ships in 1-2 days")
+check("ships line 14 Jan 00:00", inStockShipsLine(at("2027-01-14", 0)), "In stock · Ships in 1-2 days")
 
 console.log(ok ? "ALL PASS" : "FAILURES ABOVE")
 if (!ok) process.exit(1)

@@ -237,6 +237,13 @@ export function breakTimeframe(
   return null;
 }
 
+/** Desktop product page stock line: "Ships in 1-2 days", or when shipping restarts. */
+export function inStockShipsLine(now: number | Date = Date.now()): string {
+  return breakNoticeActive(now)
+    ? `In stock · Ships from ${DELIVERY_RESUMES_LABEL}`
+    : "In stock · Ships in 1-2 days";
+}
+
 // Earliest date the customer can pick. Rules:
 //  - Default (delivery): the courier collects at the cutoff (MU time) every
 //    day except Sunday and delivers the next day, never on a Sunday. An order

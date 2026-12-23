@@ -12,6 +12,8 @@ import { PDP_SELECT_SIZE_EVENT } from "@/components/product/PdpQuickInfoMobile";
 import { PDP_COLOR_CHANGE_EVENT } from "@/components/product/ProductGallery";
 import { MessageCircle } from "lucide-react";
 import { useAdventPdp } from "@/components/advent/AdventPrice";
+import { useAdventNow } from "@/components/advent/useAdventNow";
+import { inStockShipsLine } from "@/lib/checkout";
 import { restockWhatsAppUrl } from "@/lib/restock";
 
 type Product = HttpTypes.StoreProduct;
@@ -82,6 +84,9 @@ export function ProductBuy({
       ? matchedVariant.manage_inventory === true && (matchedVariant.inventory_quantity ?? 0) <= 0
       : false,
   });
+
+  // Shared clock: "Ships in 1-2 days" turns into "Ships from Thu 14 Jan" during the break.
+  const now = useAdventNow(initialNow);
 
   const colorOption = options.find((o) => (o.title ?? "").toLowerCase() === "color");
   const sizeOption = options.find((o) => (o.title ?? "").toLowerCase() === "size");
@@ -315,7 +320,7 @@ export function ProductBuy({
           ) : (
             <>
               <span aria-hidden="true">● </span>
-              In stock · Ships in 1-2 days
+              {inStockShipsLine(now)}
             </>
           )
         ) : (
