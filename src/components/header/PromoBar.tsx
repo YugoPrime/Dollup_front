@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useAdventNow } from "@/components/advent/useAdventNow";
 import { AdventPreviewBadge } from "@/components/advent/AdventPreviewBadge";
+import { BreakBar } from "@/components/BreakNotice";
 import { SaleTickerBar } from "@/components/sale/SaleTickerBar";
 import { adventBarCopy, adventBarKey } from "@/lib/advent";
+import { breakNoticeActive } from "@/lib/checkout";
 import { saleBarCopy } from "@/lib/sale-campaign";
 import { websiteSundayBarCopy } from "@/lib/website-sunday";
 import { spotlightCopy } from "@/lib/sale-spotlight";
@@ -23,10 +25,13 @@ function Lead({ text }: { text: string }) {
 }
 
 /**
- * Coral bar above the header. A running sale (sale-campaign.ts) leads; outside
- * it the bar follows the advent calendar. Both in Mauritius time, decided in
- * the browser (useAdventNow) because the bar sits in the root layout and a
- * server-side check would freeze on statically cached pages.
+ * Coral bar above the header. The holiday break (31 Dec 12:00 – 13 Jan, see
+ * checkout.ts) beats everything: its champagne bar replaces every other copy,
+ * Website Sunday on 3 and 10 Jan included. Otherwise a running sale
+ * (sale-campaign.ts) leads, and outside it the bar follows the advent
+ * calendar. All in Mauritius time, decided in the browser (useAdventNow)
+ * because the bar sits in the root layout and a server-side check would
+ * freeze on statically cached pages.
  * One line on mobile in every state, so a swap never moves the page: below md
  * the lead is a single truncating line with normal letter-spacing.
  * A "mono" sale (SALE_CAMPAIGN.look) swaps the coral bar for the black
@@ -34,6 +39,14 @@ function Lead({ text }: { text: string }) {
  */
 export function PromoBar({ initialNow }: { initialNow: number }) {
   const now = useAdventNow(initialNow);
+  if (breakNoticeActive(now)) {
+    return (
+      <>
+        <BreakBar />
+        <AdventPreviewBadge />
+      </>
+    );
+  }
   const spotlight = spotlightCopy(now);
   if (spotlight) {
     return (

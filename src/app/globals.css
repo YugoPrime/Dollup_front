@@ -13,6 +13,8 @@
   /* Gold-brown for small caps on white (After Dark card facts line). The
      mockup's #9B6F3F, a touch darker so 9px text passes AA (4.8:1 on white). */
   --color-champagne-bronze: #946A3B;
+  /* Bronze for text on champagne-50: 5.2:1 (#946A3B is 4.07:1 there). */
+  --color-champagne-bronze-deep: #7E5A31;
   --color-cream: #FDF8F7;
   --color-cream-50: #FFFCFB;
   --color-cream-100: #FAF1EE;

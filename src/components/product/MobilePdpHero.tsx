@@ -649,6 +649,7 @@ export function MobilePdpHero({
           sizeChartHtml={sizeChartHtml}
           preorderEtaCopy={preorderEtaCopy ?? ""}
           freeShippingLabel={freeShippingLabel}
+          initialNow={initialNow}
         />
       </div>
       {afterDetails ? <div className="px-4 pt-4">{afterDetails}</div> : null}

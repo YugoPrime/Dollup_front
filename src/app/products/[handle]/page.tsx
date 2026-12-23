@@ -248,6 +248,7 @@ export default async function ProductPage({ params }: { params: RouteParams }) {
               sizeChartHtml={sizeChartHtml}
               preorderEtaCopy={cfg.shipping.preorder_eta_copy}
               freeShippingLabel={freeShippingLabel}
+              initialNow={adventNowMs()}
             />
           </div>
         </div>

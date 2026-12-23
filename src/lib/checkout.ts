@@ -159,6 +159,91 @@ export function qualifiesForFreePostage(
   );
 }
 
+// ─── Holiday break, 31 Dec 2026 – 13 Jan 2027 ─────────────────────────────
+// Orders stay open the whole time, dated after the break (spec
+// docs/superpowers/specs/2026-12-23-holiday-break-design.md):
+//  - the notice shows from 31 Dec 12:00 to 13 Jan 23:59 MU;
+//  - pick-up at Pereybere resumes Wed 13 Jan. 31 Dec pick-up ("until 12:00")
+//    stays open to orders placed by 30 Dec;
+//  - home delivery and every postage resume Thu 14 Jan. 31 Dec home delivery
+//    stays open to orders placed before the 30 Dec cutoff.
+// Self-switching: every caller compares against the live MU clock, so all of
+// it turns on and off with no deploy.
+//
+// Mirrors src/lib/shop-break.ts in the backend (dollup-medusa), which drives
+// the order email and the stories: move both together. To end the break
+// early, change these constants and redeploy the storefront, AND set the
+// backend's SHOP_BREAK_RESUMES_ON and redeploy the backend.
+export const BREAK_NOTICE_FROM = "2026-12-31T12:00:00+04:00";
+/** The last half-day: pick-up until 12:00 for orders placed by 30 Dec. */
+export const BREAK_LAST_HALF_DAY_YMD = "2026-12-31";
+/** First day with no hand-over at all. */
+export const BREAK_CLOSED_FROM_YMD = "2027-01-01";
+export const PICKUP_RESUMES_YMD = "2027-01-13";
+export const DELIVERY_RESUMES_YMD = "2027-01-14";
+export const PICKUP_RESUMES_LABEL = "Wed 13 Jan";
+export const DELIVERY_RESUMES_LABEL = "Thu 14 Jan";
+/** Replaces the "next-day" promise (product page, /shipping) during the notice. */
+export const BREAK_ETA_LINE =
+  "We're on a little break: pick-up from Wed 13 Jan, delivery & postage from Thu 14 Jan.";
+
+const BREAK_SPAN_LABEL = "1–13 Jan";
+const BREAK_START_LABEL = "31 Dec 12:00";
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function muTodayYmd(now: Date): string {
+  const { year, month, day } = muDateParts(now);
+  return fmtYmd(year, month, day);
+}
+
+/** True from 31 Dec 12:00 to 13 Jan 23:59, Mauritius time. */
+export function breakNoticeActive(now: number | Date = Date.now()): boolean {
+  const t = typeof now === "number" ? now : now.getTime();
+  if (t < Date.parse(BREAK_NOTICE_FROM)) return false;
+  return muTodayYmd(new Date(t)) < DELIVERY_RESUMES_YMD;
+}
+
+/**
+ * True when the break rules out this delivery / pickup date.
+ *  - Home delivery: 1–13 Jan.
+ *  - Pick-up (allowSameDay): 1–12 Jan, and 31 Dec once 31 Dec has started
+ *    (an order placed that morning can't be told to collect within hours).
+ */
+export function breakBlocksDate(
+  ymd: string,
+  now: Date,
+  allowSameDay: boolean,
+): boolean {
+  if (!YMD_RE.test(ymd)) return false;
+  const resumes = allowSameDay ? PICKUP_RESUMES_YMD : DELIVERY_RESUMES_YMD;
+  if (ymd >= BREAK_CLOSED_FROM_YMD && ymd < resumes) return true;
+  if (!allowSameDay || ymd !== BREAK_LAST_HALF_DAY_YMD) return false;
+  return muTodayYmd(now) >= BREAK_LAST_HALF_DAY_YMD;
+}
+
+/** "until 12:00" next to a 31 Dec pick-up date; null for every other date. */
+export function breakDateNote(ymd: string, allowSameDay: boolean): string | null {
+  return allowSameDay && ymd === BREAK_LAST_HALF_DAY_YMD ? "until 12:00" : null;
+}
+
+/** /shipping rate line during the notice: when delivery or pickup restarts. */
+export function breakTimeframe(
+  rateKey: string,
+  now: Date = new Date(),
+): string | null {
+  if (!breakNoticeActive(now)) return null;
+  if (rateKey === "home") return `From ${DELIVERY_RESUMES_LABEL}`;
+  if (rateKey === "pickup") return `From ${PICKUP_RESUMES_LABEL}`;
+  return null;
+}
+
+/** Desktop product page stock line: "Ships in 1-2 days", or when shipping restarts. */
+export function inStockShipsLine(now: number | Date = Date.now()): string {
+  return breakNoticeActive(now)
+    ? `In stock · Ships from ${DELIVERY_RESUMES_LABEL}`
+    : "In stock · Ships in 1-2 days";
+}
+
 // Earliest date the customer can pick. Rules:
 //  - Default (delivery): the courier collects at the cutoff (MU time) every
 //    day except Sunday and delivers the next day, never on a Sunday. An order
@@ -170,10 +255,30 @@ export function qualifiesForFreePostage(
 // the cutoff rides Saturday's pickup and lands Monday; Saturday after the
 // cutoff, and all of Sunday, wait for Monday's pickup and land Tuesday. The
 // backend's Telegram cutoff prompt says the same (src/lib/delivery-cutoff.ts).
+//
+// The holiday break then pushes the date past any day it blocks
+// (breakBlocksDate).
 export function earliestDeliveryDate(
   now: Date = new Date(),
   allowSameDay = false,
   cutoffHour: number = DEFAULT_NEXT_DAY_CUTOFF_HOUR,
+): string {
+  let candidate = earliestIgnoringBreak(now, allowSameDay, cutoffHour);
+  while (
+    dowOfYmd(candidate) === 0 ||
+    breakBlocksDate(candidate, now, allowSameDay)
+  ) {
+    candidate = addDaysYmd(candidate, 1);
+  }
+  return candidate;
+}
+
+// The courier, Sunday and same-day rules alone, without the holiday break.
+// breakDateHint compares against it to tell whether the break moved a date.
+function earliestIgnoringBreak(
+  now: Date,
+  allowSameDay: boolean,
+  cutoffHour: number,
 ): string {
   const { year, month, day, hour } = muDateParts(now);
   const todayYmd = fmtYmd(year, month, day);
@@ -198,12 +303,14 @@ export function isValidDeliveryDate(
 ): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
   if (dowOfYmd(ymd) === 0) return false;
+  if (breakBlocksDate(ymd, now, allowSameDay)) return false;
   return ymd >= earliestDeliveryDate(now, allowSameDay, cutoffHour);
 }
 
 // Returns the next `count` valid delivery / pickup dates starting from the
-// earliest available one, skipping Sundays. Powers the quick-pick chips on
-// mobile checkout so customers can confirm a date in one tap.
+// earliest available one, skipping Sundays and holiday-break days. Powers the
+// quick-pick chips on mobile checkout so customers can confirm a date in one
+// tap.
 export function nextValidDeliveryDates(
   count: number,
   now: Date = new Date(),
@@ -213,10 +320,68 @@ export function nextValidDeliveryDates(
   const out: string[] = [];
   let candidate = earliestDeliveryDate(now, allowSameDay, cutoffHour);
   while (out.length < count) {
+    if (
+      dowOfYmd(candidate) !== 0 &&
+      !breakBlocksDate(candidate, now, allowSameDay)
+    ) {
+      out.push(candidate);
+    }
+    candidate = addDaysYmd(candidate, 1);
+  }
+  return out;
+}
+
+// The quick-pick dates the courier, Sunday and same-day rules alone would give.
+function nextDatesIgnoringBreak(
+  count: number,
+  now: Date,
+  allowSameDay: boolean,
+  cutoffHour: number,
+): string[] {
+  const out: string[] = [];
+  let candidate = earliestIgnoringBreak(now, allowSameDay, cutoffHour);
+  while (out.length < count) {
     if (dowOfYmd(candidate) !== 0) out.push(candidate);
     candidate = addDaysYmd(candidate, 1);
   }
   return out;
+}
+
+/**
+ * The delivery-date section's hint while the holiday break changes the
+ * quick-pick dates — before the notice window too, e.g. an order after the
+ * 30 Dec cutoff gets 14 Jan with no notice anywhere else yet. Null when the
+ * three dates on offer are the ones the usual rules would give.
+ */
+export function breakDateHint(
+  now: Date,
+  allowSameDay: boolean,
+  cutoffHour: number,
+): string | null {
+  const offered = nextValidDeliveryDates(3, now, allowSameDay, cutoffHour);
+  const usual = nextDatesIgnoringBreak(3, now, allowSameDay, cutoffHour);
+  if (offered.join() === usual.join()) return null;
+  const firstMoved = offered[0] !== usual[0];
+  if (allowSameDay) {
+    return firstMoved
+      ? `We're on a break: pick-up reopens ${PICKUP_RESUMES_LABEL}. Closed Sundays.`
+      : `We're on a break from ${BREAK_START_LABEL}: pick-up reopens ${PICKUP_RESUMES_LABEL}. Closed Sundays.`;
+  }
+  return firstMoved
+    ? `We're on a break ${BREAK_SPAN_LABEL}: first delivery ${DELIVERY_RESUMES_LABEL}. Closed Sundays.`
+    : `We're on a break ${BREAK_SPAN_LABEL}: deliveries restart ${DELIVERY_RESUMES_LABEL}. Closed Sundays.`;
+}
+
+/** Why a typed date inside the break is refused; null when the break isn't why. */
+export function breakDateRejection(
+  ymd: string,
+  now: Date,
+  allowSameDay: boolean,
+): string | null {
+  if (!breakBlocksDate(ymd, now, allowSameDay)) return null;
+  return allowSameDay
+    ? `We're on a break: pick-up reopens ${PICKUP_RESUMES_LABEL}.`
+    : `We're on a break ${BREAK_SPAN_LABEL}: the first delivery date is ${DELIVERY_RESUMES_LABEL}.`;
 }
 
 export const VAT_RATE_PERCENT = 15;

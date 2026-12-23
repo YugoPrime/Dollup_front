@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { useAdventNow } from "@/components/advent/useAdventNow";
+import { BREAK_ETA_LINE, breakNoticeActive } from "@/lib/checkout";
 
 type Section = { key: string; title: string; body: React.ReactNode };
 
@@ -10,12 +12,19 @@ export function ProductAccordion({
   sizeChartHtml,
   preorderEtaCopy,
   freeShippingLabel,
+  initialNow,
 }: {
   descriptionHtml: string;
   sizeChartHtml: string | null;
   preorderEtaCopy: string;
   freeShippingLabel: string;
+  /** Render time, for the holiday-break line (re-checked in the browser). */
+  initialNow: number;
 }) {
+  // Product stories land here: no next-day promise while the shop is on its
+  // holiday break (31 Dec 12:00 – 13 Jan).
+  const now = useAdventNow(initialNow);
+  const etaCopy = breakNoticeActive(now) ? BREAK_ETA_LINE : preorderEtaCopy;
   const sections: Section[] = [
     {
       key: "size",
@@ -54,7 +63,7 @@ export function ProductAccordion({
       body: (
         <div className="font-sans text-[14px] leading-[1.6] text-ink-soft">
           <p>
-            <strong className="text-ink">{preorderEtaCopy}</strong>
+            <strong className="text-ink">{etaCopy}</strong>
           </p>
           <p className="mt-1.5">
             Free delivery on orders {freeShippingLabel}+. Payment on delivery

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { HttpTypes } from "@medusajs/types";
 import { useCart } from "@/components/cart/CartProvider";
+import { BreakNotice } from "@/components/BreakNotice";
 import { LoyaltyRedeemBox } from "@/components/checkout/LoyaltyRedeemBox";
 import { getCartSdk } from "@/lib/cart-client";
 import { register, useCustomer } from "@/lib/auth-client";
@@ -29,6 +30,9 @@ import {
 import { cartTypeOf } from "@/lib/cart-type";
 import {
   allowedPaymentMethods,
+  breakDateHint,
+  breakDateNote,
+  breakDateRejection,
   deliveryDateApplies,
   earliestDeliveryDate,
   EMPTY_CHECKOUT_STATE,
@@ -242,6 +246,12 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
   const isPickup = selectedMethod === "Pick Up";
   const minDeliveryDate = earliestDeliveryDate(new Date(), isPickup, cutoffHour);
   const quickDeliveryDates = nextValidDeliveryDates(3, new Date(), isPickup, cutoffHour);
+  // Holiday break: says why the dates on offer jump (before 31 Dec 12:00
+  // too), and "until 12:00" marks the 31 Dec pick-up wherever it shows.
+  const breakHint = breakDateHint(new Date(), isPickup, cutoffHour);
+  const deliveryDateNote = state.deliveryDate
+    ? breakDateNote(state.deliveryDate, isPickup)
+    : null;
   const allowedPayments = allowedPaymentMethods(selectedMethod);
 
   // Clear the delivery date when the selected shipping option is not
@@ -636,7 +646,8 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
           day: "numeric",
           month: "short",
           year: "numeric",
-        }).format(new Date(`${state.deliveryDate}T00:00:00`))
+        }).format(new Date(`${state.deliveryDate}T00:00:00`)) +
+        (deliveryDateNote ? `, ${deliveryDateNote}` : "")
       : null;
   const mobilePrimaryLabel =
     mobileStep === "delivery"
@@ -650,6 +661,11 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
 
   return (
     <>
+      {/* Outside the mobile step sections on purpose: every step and every
+          shipping method shows the break, postage included (September's
+          notice sat by the date picker only and missed postage customers). */}
+      <BreakNotice initialNow={initialNow} variant="card" className="mb-5" />
+
       {errorBanner ? (
         <div
           role="alert"
@@ -828,11 +844,17 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
                 Optional
               </span>
             </div>
-            <p className="font-sans text-xs text-ink-muted">
-              {isPickup
-                ? "Same-day pickup OK. Closed Sundays."
-                : `No same-day delivery. Order before ${cutoffLabel} for next day. Closed Sundays.`}
-            </p>
+            {breakHint ? (
+              <p className="font-sans text-xs font-semibold text-champagne-bronze-deep">
+                {breakHint}
+              </p>
+            ) : (
+              <p className="font-sans text-xs text-ink-muted">
+                {isPickup
+                  ? "Same-day pickup OK. Closed Sundays."
+                  : `No same-day delivery. Order before ${cutoffLabel} for next day. Closed Sundays.`}
+              </p>
+            )}
 
             <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap">
               {quickDeliveryDates.map((ymd) => {
@@ -845,6 +867,7 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
                   day: "numeric",
                   month: "short",
                 }).format(d);
+                const note = breakDateNote(ymd, isPickup);
                 return (
                   <button
                     key={ymd}
@@ -862,6 +885,7 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
                     <span className="font-semibold">{weekday}</span>{" "}
                     <span className={isSelected ? "text-white/90" : "text-ink-muted"}>
                       {dayMonth}
+                      {note ? ` · ${note}` : null}
                     </span>
                   </button>
                 );
@@ -905,6 +929,7 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
                       day: "numeric",
                       month: "long",
                     }).format(new Date(`${state.deliveryDate}T00:00:00`))}
+                    {deliveryDateNote ? `, ${deliveryDateNote}` : null}
                   </span>
                 </p>
               )}
@@ -912,9 +937,10 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
             {state.deliveryDate &&
               !isValidDeliveryDate(state.deliveryDate, new Date(), isPickup, cutoffHour) && (
                 <p className="font-sans text-[11px] text-coral-700">
-                  {isPickup
-                    ? "That date is not available. No pickups on Sundays."
-                    : `That date is not available. No same-day delivery, next-day cutoff is ${cutoffLabel}, no Sundays.`}
+                  {breakDateRejection(state.deliveryDate, new Date(), isPickup) ??
+                    (isPickup
+                      ? "That date is not available. No pickups on Sundays."
+                      : `That date is not available. No same-day delivery, next-day cutoff is ${cutoffLabel}, no Sundays.`)}
                 </p>
               )}
           </section>
