@@ -14,6 +14,7 @@ import { isAdventGiftLine } from "@/lib/advent-cart";
 import { sundaySavings } from "@/lib/website-sunday";
 import { lockBodyScroll } from "@/lib/scroll-lock";
 import { AdventBagLine } from "@/components/advent/AdventBagLine";
+import { BreakNotice } from "@/components/BreakNotice";
 import { useAdventNow } from "@/components/advent/useAdventNow";
 
 const FREE_SHIPPING_THRESHOLD = 1500;
@@ -358,6 +359,7 @@ export function CartDrawer() {
                   ? "Free delivery or postage included with the bundle"
                   : "Shipping & taxes calculated at checkout"}
               </p>
+              <BreakNotice initialNow={initialNow} variant="compact" className="mb-3" />
               <Link
                 href={checkoutHref}
                 onClick={() => setOpen(false)}

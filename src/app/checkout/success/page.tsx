@@ -10,6 +10,8 @@ import { clientSdk } from "@/lib/cart-client";
 import { formatPrice } from "@/lib/format";
 import { orderTotalsRows } from "@/lib/website-sunday";
 import { PaymentInstructions } from "@/components/checkout/PaymentInstructions";
+import { BreakNotice } from "@/components/BreakNotice";
+import { adventNowMs } from "@/lib/advent";
 import { sendCapiPurchase, trackPurchase } from "@/lib/analytics";
 import {
   ACCOUNT_TRANSFER_PAYMENT_METHOD,
@@ -49,6 +51,8 @@ function CheckoutSuccessInner() {
   const orderId = params.get("order");
   const [order, setOrder] = useState<HttpTypes.StoreOrder | null>(null);
   const [error, setError] = useState(false);
+  // Clock for the holiday-break card (BreakNotice re-checks it every 30 s).
+  const [initialNow] = useState(adventNowMs);
   // Guard against React 19 Strict Mode double-invocation re-firing the
   // GA4 purchase event (which would inflate revenue and double-count
   // transactions).
@@ -149,6 +153,8 @@ function CheckoutSuccessInner() {
             Order <span className="font-semibold text-ink">#{order.display_id}</span>
           </p>
         </div>
+
+        <BreakNotice initialNow={initialNow} variant="card" className="mb-8" />
 
         <PaymentInstructions
           paymentMethod={paymentMethod}

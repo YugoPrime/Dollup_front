@@ -1,4 +1,5 @@
 import "server-only";
+import { breakTimeframe } from "./checkout";
 import { getStoreConfig } from "./store-config";
 
 export type ShippingRate = {
@@ -61,7 +62,11 @@ async function resolveLiveRates(): Promise<Record<string, { amount: number }>> {
   return out;
 }
 
-export async function getMauritiusRates(): Promise<ShippingRate[]> {
+/**
+ * During the holiday-break notice, home delivery and pickup say when they
+ * restart (breakTimeframe) instead of promising next day / "when ready".
+ */
+export async function getMauritiusRates(now: Date = new Date()): Promise<ShippingRate[]> {
   const [live, cfg] = await Promise.all([resolveLiveRates(), getStoreConfig()]);
   const freeOver = cfg.shipping.free_shipping_threshold_mur;
   return DISPLAY.map((d) => {
@@ -71,9 +76,10 @@ export async function getMauritiusRates(): Promise<ShippingRate[]> {
       key: d.key,
       label: d.label,
       timeframe:
-        d.key === "home"
+        breakTimeframe(d.key, now) ??
+        (d.key === "home"
           ? `Next day if ordered before ${cutoffLabel(cfg.shipping.next_day_cutoff_hour)}`
-          : d.timeframe,
+          : d.timeframe),
       amount: liveRow?.amount ?? fallback?.amount ?? null,
       currency: "MUR",
       freeOver: d.key === "home" && freeOver > 0 ? freeOver : undefined,

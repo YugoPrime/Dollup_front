@@ -7,7 +7,15 @@ import {
   type ShippingRate,
 } from "@/lib/shipping-rates";
 import { getStoreConfig } from "@/lib/store-config";
-import { FREE_POSTAGE_UNTIL_LABEL, freePostageActive } from "@/lib/checkout";
+import {
+  BREAK_ETA_LINE,
+  breakNoticeActive,
+  DELIVERY_RESUMES_LABEL,
+  FREE_POSTAGE_UNTIL_LABEL,
+  freePostageActive,
+} from "@/lib/checkout";
+import { adventNowMs } from "@/lib/advent";
+import { BreakNotice } from "@/components/BreakNotice";
 
 export const metadata: Metadata = {
   title: "Shipping & Delivery",
@@ -64,6 +72,10 @@ export default async function ShippingPage() {
       : homeRate?.freeOver != null
       ? formatPrice(homeRate.freeOver, homeRate.currency)
       : "selected orders";
+  // Holiday break (31 Dec 12:00 – 13 Jan): no next-day promise. Decided at
+  // render; with revalidate=300 the copy turns over within 5 minutes.
+  const onBreak = breakNoticeActive();
+  const etaCopy = onBreak ? BREAK_ETA_LINE : cfg.shipping.preorder_eta_copy;
   return (
     <div className="bg-cream">
       {/* Hero */}
@@ -79,10 +91,16 @@ export default async function ShippingPage() {
             </em>
           </h1>
           <p className="mx-auto mt-5 max-w-[520px] font-sans text-[14px] leading-[1.55] text-ink-soft md:text-[15px]">
-            Free delivery across Mauritius on orders over {freeOverLabel}. {cfg.shipping.preorder_eta_copy}
+            Free delivery across Mauritius on orders over {freeOverLabel}. {etaCopy}
           </p>
         </div>
       </section>
+
+      <BreakNotice
+        initialNow={adventNowMs()}
+        variant="card"
+        className="mx-6 mt-8 md:mx-auto md:max-w-[640px]"
+      />
 
       {/* Free postage offer. Date-gated and safe to leave in place: the page
           is ISR with revalidate=300, so it disappears within 5 minutes of the
@@ -113,9 +131,11 @@ export default async function ShippingPage() {
                 <circle cx="18.5" cy="18.5" r="2.5" />
               </svg>
             </div>
-            <h2 className="mb-1 font-display text-[20px] leading-tight text-ink">Next-day in Mauritius</h2>
+            <h2 className="mb-1 font-display text-[20px] leading-tight text-ink">
+              {onBreak ? `Delivery from ${DELIVERY_RESUMES_LABEL}` : "Next-day in Mauritius"}
+            </h2>
             <p className="font-sans text-[13px] leading-[1.5] text-ink-soft">
-              {cfg.shipping.preorder_eta_copy} Driver calls about an hour before arriving.
+              {etaCopy} Driver calls about an hour before arriving.
             </p>
           </div>
           <div className="rounded-2xl border border-blush-300 bg-white p-6">
