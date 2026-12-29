@@ -36,6 +36,8 @@ export type TrackOrderResponse = {
     subtotal: number;
     shipping: number;
     total: number;
+    /** What a gift voucher paid of the total (0 without one). */
+    voucher: number;
     currency: string;
   };
   trackingCode: string | null;

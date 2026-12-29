@@ -9,6 +9,7 @@ import type { HttpTypes } from "@medusajs/types";
 import { clientSdk } from "@/lib/cart-client";
 import { formatPrice } from "@/lib/format";
 import { orderTotalsRows } from "@/lib/website-sunday";
+import { formatRs, orderDue, orderVoucherMur } from "@/lib/gift-voucher";
 import { PaymentInstructions } from "@/components/checkout/PaymentInstructions";
 import { BreakNotice } from "@/components/BreakNotice";
 import { adventNowMs } from "@/lib/advent";
@@ -119,7 +120,9 @@ function CheckoutSuccessInner() {
   const meta = (order.metadata ?? null) as Record<string, unknown> | null;
   const paymentMethod = readPaymentMethod(meta);
   const deliveryMethod = readDeliveryMethod(meta);
-  const totalLabel = formatPrice(order.total ?? 0, currency);
+  // A gift voucher pays part or all of the order; the instructions ask for the rest.
+  const voucherMur = orderVoucherMur(meta);
+  const due = orderDue(order.total ?? 0, meta);
   // Listed subtotal, then what offers took off, so the rows add up to the
   // total (Website Sunday spec 2026-12-14 §5).
   const rows = orderTotalsRows(
@@ -156,13 +159,24 @@ function CheckoutSuccessInner() {
 
         <BreakNotice initialNow={initialNow} variant="card" className="mb-8" />
 
-        <PaymentInstructions
-          paymentMethod={paymentMethod}
-          deliveryMethod={deliveryMethod}
-          displayId={order.display_id ?? order.id}
-          totalLabel={totalLabel}
-          totalRaw={order.total ?? 0}
-        />
+        {voucherMur > 0 && due === 0 ? (
+          <div className="mb-8 rounded-xl border border-champagne-200 bg-champagne-50 p-5">
+            <h2 className="font-display text-base font-semibold text-ink">
+              Paid with your gift voucher
+            </h2>
+            <p className="mt-2 font-sans text-sm text-ink-soft">
+              {formatRs(voucherMur)} came off your voucher. Nothing left to pay.
+            </p>
+          </div>
+        ) : (
+          <PaymentInstructions
+            paymentMethod={paymentMethod}
+            deliveryMethod={deliveryMethod}
+            displayId={order.display_id ?? order.id}
+            totalLabel={formatPrice(due, currency)}
+            totalRaw={due}
+          />
+        )}
 
         <div className="mb-8 border-y border-blush-100 py-6">
           <h2 className="mb-4 font-display text-base font-semibold text-ink">
@@ -222,6 +236,18 @@ function CheckoutSuccessInner() {
               <dt>Total</dt>
               <dd>{formatPrice(order.total ?? 0, currency)}</dd>
             </div>
+            {voucherMur > 0 && (
+              <>
+                <div className="flex justify-between text-champagne-bronze-deep">
+                  <dt>Gift voucher</dt>
+                  <dd>-{formatPrice(voucherMur, currency)}</dd>
+                </div>
+                <div className="flex justify-between border-t border-blush-100 pt-3 font-display text-base font-semibold text-ink">
+                  <dt>Left to pay</dt>
+                  <dd>{formatPrice(due, currency)}</dd>
+                </div>
+              </>
+            )}
           </dl>
         </div>
 

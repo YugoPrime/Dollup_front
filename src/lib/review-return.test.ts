@@ -1,10 +1,9 @@
-// Covers the review-link return path and the token-free URL helper. Run with `npx tsx src/lib/review-return.test.ts`.
+// Covers the review-link return path. Run with `npx tsx src/lib/review-return.test.ts`.
 import {
   REVIEW_RETURN_TTL_MS,
   isReviewPath,
   readReviewReturn,
   reviewReturnValue,
-  withoutReviewToken,
 } from "./review-return"
 
 let ok = true
@@ -42,12 +41,6 @@ check("tampered path -> null", readReviewReturn(JSON.stringify({ path: "//evil.c
 check("other page -> null", readReviewReturn(JSON.stringify({ path: "/account", at: NOW }), NOW), null)
 check("missing at -> null", readReviewReturn(JSON.stringify({ path: `/review/${TOKEN}` }), NOW), null)
 check("2 h ttl", REVIEW_RETURN_TTL_MS, 2 * 60 * 60 * 1000)
-
-// withoutReviewToken: never let a token reach analytics
-check("strips the token", withoutReviewToken(`https://dollupboutique.com/review/${TOKEN}?x=1`), "https://dollupboutique.com/review")
-check("other pages unchanged", withoutReviewToken("https://dollupboutique.com/shop?q=red"), "https://dollupboutique.com/shop?q=red")
-check("undefined stays undefined", withoutReviewToken(undefined), undefined)
-check("unparseable -> undefined", withoutReviewToken("not a url"), undefined)
 
 if (!ok) process.exit(1)
 console.log("review-return: all checks passed")

@@ -52,6 +52,7 @@ import { cartHasEssentialsBundle } from "@/lib/essentials-bundle";
 import { shippingDoorFree, todaysDoor } from "@/lib/advent";
 import { useAdventNow } from "@/components/advent/useAdventNow";
 import { checkoutTotal, shippingFreeFromCart, totalWentUp } from "@/lib/advent-cart";
+import { readCartVoucher, settleVoucher } from "@/lib/gift-voucher";
 
 type MobileCheckoutStep = "delivery" | "details" | "review";
 
@@ -629,7 +630,14 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
       ? 0
       : (selectedOption?.amount ?? 0);
   const ctaTotal = checkoutTotal(cart, ctaShipping);
-  const ctaTotalLabel = formatPrice(ctaTotal, currency);
+  // A gift voucher pays first; the button and the payment choice follow what is left.
+  const voucher =
+    cartType === "preorder"
+      ? null
+      : readCartVoucher(cart.metadata as Record<string, unknown> | null | undefined);
+  const { due: ctaDue } = settleVoucher(voucher, ctaTotal);
+  const paidByVoucher = voucher !== null && ctaDue === 0;
+  const ctaTotalLabel = formatPrice(ctaDue, currency);
   const mobileStepLabel =
     MOBILE_CHECKOUT_STEPS[mobileStepIndex]?.label ?? "Delivery";
   const selectedDeliveryLabel =
@@ -1175,6 +1183,11 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
           <h2 className="font-display text-lg font-semibold text-ink">
             Payment method
           </h2>
+          {paidByVoucher ? (
+            <p className="rounded-md border border-champagne-200 bg-champagne-50 px-4 py-3 font-sans text-sm text-ink">
+              Your gift voucher covers this order. Nothing left to pay.
+            </p>
+          ) : (
           <div className="space-y-2">
             {allowedPayments.map((m) => {
               const checked = state.paymentMethod === m;
@@ -1222,7 +1235,8 @@ export function CheckoutForm({ cutoffHour, initialNow }: { cutoffHour: number; i
               );
             })}
           </div>
-          {state.paymentMethod !== "Cash" && (
+          )}
+          {!paidByVoucher && state.paymentMethod !== "Cash" && (
             <p className="font-sans text-[11px] text-ink-muted">
               Payment instructions will be shown after you place your order.
             </p>

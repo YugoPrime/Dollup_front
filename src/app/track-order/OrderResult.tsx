@@ -125,6 +125,18 @@ export function OrderResult({ data }: { data: TrackOrderResponse }) {
             <dt>Total</dt>
             <dd>{formatPrice(data.totals.total, data.totals.currency)}</dd>
           </div>
+          {data.totals.voucher > 0 ? (
+            <>
+              <div className="flex justify-between text-champagne-bronze-deep">
+                <dt>Gift voucher</dt>
+                <dd>-{formatPrice(data.totals.voucher, data.totals.currency)}</dd>
+              </div>
+              <div className="flex justify-between border-t border-blush-100 pt-3 font-display text-base font-semibold text-ink">
+                <dt>After the voucher</dt>
+                <dd>{formatPrice(Math.max(0, data.totals.total - data.totals.voucher), data.totals.currency)}</dd>
+              </div>
+            </>
+          ) : null}
         </dl>
       </div>
 

@@ -70,6 +70,14 @@ const SECTIONS: FaqSection[] = [
         ),
       },
       {
+        q: "Do you have gift vouchers?",
+        a: (
+          <p>
+            Yes, from Rs 500 to Rs 10,000. Write yours on the <Link href="/gift-voucher" className="text-coral-500 hover:underline">Gift Voucher</Link> page and send it on WhatsApp. It is valid for 12 months, on the website or when ordering by message. To use one, type the code at checkout in the box <strong>Promo code or gift voucher</strong>.
+          </p>
+        ),
+      },
+      {
         q: "Which currency do you accept?",
         a: (
           <p>

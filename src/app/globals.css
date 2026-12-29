@@ -473,3 +473,34 @@ html[data-consent-known] [data-consent-banner] {
     .adv-closing .adv-sheet { animation-name: adv-sheet-fade; }
   }
 }
+
+/* Gift voucher ticket (components/gift-voucher/VoucherCard.tsx): a half-round
+   bite on each side of the tear line. Two half-width masks per part, so no
+   mask-composite (Safari 15.4 only knows the prefixed one). */
+.voucher-body {
+  -webkit-mask:
+    radial-gradient(circle at 0 100%, transparent 10px, #000 10.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent 10px, #000 10.5px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle at 0 100%, transparent 10px, #000 10.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent 10px, #000 10.5px) right / 51% 100% no-repeat;
+}
+.voucher-stub {
+  -webkit-mask:
+    radial-gradient(circle at 0 0, transparent 10px, #000 10.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 0, transparent 10px, #000 10.5px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle at 0 0, transparent 10px, #000 10.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 0, transparent 10px, #000 10.5px) right / 51% 100% no-repeat;
+}
+/* The bow draws itself once. */
+@media (prefers-reduced-motion: no-preference) {
+  .voucher-bow :is(path, rect) {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: voucher-draw 1.1s ease-out 0.15s forwards;
+  }
+}
+@keyframes voucher-draw {
+  to { stroke-dashoffset: 0; }
+}

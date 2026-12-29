@@ -14,7 +14,7 @@ import {
   type PaymentMethod,
 } from "@/lib/checkout";
 
-function CopyableField({
+export function CopyableField({
   label,
   value,
   copyValue,

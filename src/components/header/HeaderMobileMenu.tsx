@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { GIFT_VOUCHER_PATH } from "@/lib/gift-voucher";
 import type { NavLink } from "@/lib/nav";
 import { lockBodyScroll } from "@/lib/scroll-lock";
 
@@ -337,6 +338,17 @@ export function HeaderMobileMenu({ navLinks }: { navLinks: NavLink[] }) {
                     </li>
                   );
                 })}
+                <li className="border-t border-blush-200/70">
+                  <Link
+                    href={GIFT_VOUCHER_PATH}
+                    onClick={close}
+                    className="flex w-full items-center gap-3 px-3 py-3.5 font-sans text-[15px] font-medium text-ink active:bg-blush-100/60"
+                  >
+                    <Icon.Gift className="h-6 w-6 shrink-0 text-ink-soft" />
+                    <span className="flex-1">Gift Voucher</span>
+                    <Icon.Chevron className="h-4 w-4 shrink-0 text-ink-muted" />
+                  </Link>
+                </li>
               </ul>
             </nav>
 

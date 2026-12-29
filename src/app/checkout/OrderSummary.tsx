@@ -18,6 +18,8 @@ import { useAdventNow } from "@/components/advent/useAdventNow";
 import { shippingDoorFree } from "@/lib/advent";
 import { checkoutTotal } from "@/lib/advent-cart";
 import { checkoutDiscountRows, sundaySavings } from "@/lib/website-sunday";
+import { formatRs, looksLikeVoucherCode, readCartVoucher, settleVoucher } from "@/lib/gift-voucher";
+import { applyVoucher, removeVoucher, voucherErrorMessage } from "@/lib/gift-voucher-client";
 
 type Cart = HttpTypes.StoreCart;
 
@@ -47,6 +49,12 @@ function PromoCodeBox({ cart }: { cart: Cart }) {
   // Medusa server-side rules. They should never appear in the customer-facing
   // promo box — we don't want to surface "FREE" as if it were a coupon code.
   const promotions = allPromotions.filter((p) => !p.is_automatic);
+  // Pre-orders are paid as a deposit then a balance: no vouchers there.
+  const takesVouchers =
+    cartTypeOf(cart as unknown as { metadata?: Record<string, unknown> | null }) !== "preorder";
+  const voucher = takesVouchers
+    ? readCartVoucher(cart.metadata as Record<string, unknown> | null | undefined)
+    : null;
 
   async function setPromoCodes(codes: string[]) {
     const sdk = getCartSdk(
@@ -61,8 +69,24 @@ function PromoCodeBox({ cart }: { cart: Cart }) {
   async function apply() {
     const trimmed = code.trim();
     if (!trimmed) return;
+    if (looksLikeVoucherCode(trimmed) && !takesVouchers) {
+      setError("Gift vouchers can't be used on pre-orders.");
+      return;
+    }
     setBusy(true);
     setError(null);
+    if (looksLikeVoucherCode(trimmed)) {
+      try {
+        await applyVoucher(cart.id, trimmed);
+        await refreshCart();
+        setCode("");
+      } catch (err) {
+        setError(voucherErrorMessage(err, "Couldn't add that voucher. Please try again."));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const existing = promotions
         .map((p) => p.code)
@@ -99,14 +123,31 @@ function PromoCodeBox({ cart }: { cart: Cart }) {
     }
   }
 
+  async function takeVoucherOff() {
+    setBusy(true);
+    setError(null);
+    try {
+      await removeVoucher(cart.id);
+      await refreshCart();
+    } catch (err) {
+      setError(voucherErrorMessage(err, "Couldn't remove that voucher. Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="mb-5 border-b border-blush-100 pb-5">
-      <p className="mb-2 flex items-center gap-1.5 font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-coral-500">
-        <Tag aria-hidden className="h-3 w-3" />
-        Promo
-      </p>
+      <label
+        htmlFor="checkout-code"
+        className="mb-2 flex items-center gap-1.5 font-sans text-[13px] font-semibold text-ink"
+      >
+        <Tag aria-hidden className="h-3.5 w-3.5 text-coral-500" />
+        {takesVouchers ? "Promo code or gift voucher" : "Promo code"}
+      </label>
       <div className="flex items-center gap-2">
         <input
+          id="checkout-code"
           type="text"
           value={code}
           onChange={(e) => setCode(e.target.value)}
@@ -131,7 +172,23 @@ function PromoCodeBox({ cart }: { cart: Cart }) {
         </button>
       </div>
       {error && (
-        <p className="mt-2 font-sans text-[12px] text-coral-700">{error}</p>
+        <p role="alert" className="mt-2 font-sans text-[12px] text-coral-700">{error}</p>
+      )}
+      {voucher && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-champagne-200 bg-champagne-50 px-3 py-2">
+          <span className="font-sans text-[13px] text-ink">
+            <span className="font-semibold">Gift voucher</span> ending {voucher.last4}, {formatRs(voucher.balance_mur)} on it
+          </span>
+          <button
+            type="button"
+            onClick={takeVoucherOff}
+            disabled={busy}
+            aria-label={`Remove the gift voucher ending ${voucher.last4}`}
+            className="font-sans text-[12px] text-coral-700 transition hover:text-coral-500 disabled:opacity-40"
+          >
+            Remove
+          </button>
+        </div>
       )}
       {promotions.length > 0 && (
         <ul className="mt-3 space-y-1.5">
@@ -220,6 +277,10 @@ export function OrderSummary({
   const total = checkoutTotal(cart, shipping);
   const isPreorder =
     cartTypeOf(cart as unknown as { metadata?: Record<string, unknown> | null }) === "preorder";
+  const voucher = isPreorder
+    ? null
+    : readCartVoucher(cart.metadata as Record<string, unknown> | null | undefined);
+  const settled = settleVoucher(voucher, total);
   const redeemMeta = readLoyaltyRedeemMetadata(
     cart.metadata as Record<string, unknown> | null | undefined,
   );
@@ -375,6 +436,23 @@ export function OrderSummary({
             <dt>Total</dt>
             <dd>{formatPrice(total, currency)}</dd>
           </div>
+          {voucher ? (
+            <>
+              <div className="flex justify-between text-champagne-bronze-deep">
+                <dt>Gift voucher</dt>
+                <dd>-{formatPrice(settled.used, currency)}</dd>
+              </div>
+              <div className="flex justify-between border-t border-blush-100 pt-3 font-display text-base font-semibold text-ink">
+                <dt>Left to pay</dt>
+                <dd>{formatPrice(settled.due, currency)}</dd>
+              </div>
+              {settled.left > 0 ? (
+                <p className="font-sans text-[12px] text-ink-muted">
+                  {formatRs(settled.left)} stays on the voucher for next time.
+                </p>
+              ) : null}
+            </>
+          ) : null}
         </dl>
 
         {isPreorder && (

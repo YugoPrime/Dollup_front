@@ -22,6 +22,7 @@ const STATIC_PATHS = [
   "/privacy",
   "/privacy/cookies",
   "/loyalty",
+  "/gift-voucher",
   "/size-guide",
   "/lookbook",
   "/events",
