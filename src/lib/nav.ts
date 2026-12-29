@@ -1,6 +1,7 @@
 import { seasonalNavLink } from "./advent";
 import { SALE_PATH, isSaleActive } from "./sale-campaign";
 import { AFTER_DARK_PATH } from "./after-dark";
+import { GIFT_VOUCHER_PATH } from "./gift-voucher";
 
 export type NavLink = {
   label: string;
@@ -37,6 +38,7 @@ export const FOOTER_SHOP = [
   { label: "After Dark", href: AFTER_DARK_PATH },
   { label: "Beachwear", href: "/shop?category=beachwear" },
   { label: "Accessories", href: "/shop?category=accessories" },
+  { label: "Gift Voucher", href: GIFT_VOUCHER_PATH },
   { label: "Sale", href: SALE_PATH },
 ];
 

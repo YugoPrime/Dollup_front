@@ -2,7 +2,7 @@
 // name and order number, so:
 // - "Forgot password?" on the review page remembers the link for 2 hours, and
 //   /reset-password sends her back to it after the reset (via /login).
-// - Analytics must never see the token (withoutReviewToken, isReviewPath).
+// - Analytics must never see the token (see private-links.ts).
 // Pure apart from the two localStorage wrappers at the bottom, which only
 // touch `window` when called, so review-return.test.ts runs in plain Node.
 import { safeRedirectPath } from "./safe-redirect"
@@ -41,17 +41,6 @@ export function readReviewReturn(raw: string | null, now: number): string | null
     return path
   } catch {
     return null
-  }
-}
-
-/** `url` with any review token removed: ".../review/<token>?x" -> ".../review". */
-export function withoutReviewToken(url: string | undefined): string | undefined {
-  if (!url) return undefined
-  try {
-    const u = new URL(url)
-    return isReviewPath(u.pathname) ? `${u.origin}/review` : url
-  } catch {
-    return undefined
   }
 }
 

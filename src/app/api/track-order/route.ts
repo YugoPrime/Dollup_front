@@ -1,6 +1,7 @@
 // src/app/api/track-order/route.ts
 import { NextResponse } from "next/server";
 import type { HttpTypes } from "@medusajs/types";
+import { orderVoucherMur } from "@/lib/gift-voucher";
 import { sdk } from "@/lib/medusa";
 import {
   buildTrackingUrl,
@@ -29,6 +30,7 @@ const ORDER_FIELDS = [
   "*shipping_address",
   "*shipping_methods",
   "*fulfillments",
+  "+item_total",
   "+subtotal",
   "+total",
   "+shipping_total",
@@ -184,9 +186,11 @@ export async function POST(request: Request) {
       thumbnail: it.thumbnail ?? undefined,
     })),
     totals: {
-      subtotal: order.subtotal ?? 0,
+      // What the pieces cost: Medusa's own "subtotal" also counts the delivery.
+      subtotal: order.item_total ?? order.subtotal ?? 0,
       shipping: order.shipping_total ?? 0,
       total: order.total ?? 0,
+      voucher: orderVoucherMur(order.metadata as Record<string, unknown> | null | undefined),
       currency: order.currency_code ?? "MUR",
     },
     trackingCode,

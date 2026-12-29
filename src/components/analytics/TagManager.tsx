@@ -7,10 +7,10 @@ import Script from "next/script";
 
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
 
-// Review links (/review/<token>) carry a token that opens a customer's name and
-// order number. A document that starts on one never loads GTM (so no GA4 or
-// Meta Pixel hit, page view or history-change event can carry the URL), even
-// after she navigates on. __dubNoTrack is set here, at parse time, so it
+// Private links (/review/<token>, /gift-voucher/<token>: see lib/private-links.ts)
+// carry a token that opens a customer's order or a voucher code. A document that
+// starts on one never loads GTM (so no GA4 or Meta Pixel hit, page view or
+// history-change event can carry the URL), even after the visitor navigates on. __dubNoTrack is set here, at parse time, so it
 // reflects the URL the document was opened with.
 //
 // Inlined as a plain blocking <script> so it executes during HTML parsing,
@@ -32,7 +32,7 @@ gtag('consent', 'default', {
 });
 gtag('set', 'ads_data_redaction', true);
 gtag('set', 'url_passthrough', true);
-window.__dubNoTrack = location.pathname.indexOf('/review/') === 0;
+window.__dubNoTrack = location.pathname.indexOf('/review/') === 0 || location.pathname.indexOf('/gift-voucher/') === 0;
 `.trim();
 
 // Lazy-load GTM (which in turn loads the FB Pixel tag) so the main thread is

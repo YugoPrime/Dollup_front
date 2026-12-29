@@ -8,6 +8,7 @@ import type { HttpTypes } from "@medusajs/types";
 import { useCustomer } from "@/lib/auth-client";
 import { clientSdk } from "@/lib/cart-client";
 import { formatPrice } from "@/lib/format";
+import { orderDue, orderVoucherMur } from "@/lib/gift-voucher";
 import {
   buildTrackingUrl,
   deriveStatus,
@@ -211,6 +212,20 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                   <dt>Total</dt>
                   <dd>{formatPrice(order.total, order.currency_code)}</dd>
                 </div>
+                {orderVoucherMur(order.metadata) > 0 ? (
+                  <>
+                    <Total
+                      label="Gift voucher"
+                      value={-orderVoucherMur(order.metadata)}
+                      cur={order.currency_code}
+                    />
+                    <Total
+                      label="Left to pay after the voucher"
+                      value={orderDue(order.total ?? 0, order.metadata)}
+                      cur={order.currency_code}
+                    />
+                  </>
+                ) : null}
               </dl>
             </section>
 

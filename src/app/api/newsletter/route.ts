@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { withoutReviewToken } from "@/lib/review-return";
+import { withoutPrivateToken } from "@/lib/private-links";
 
 // Newsletter subscribe endpoint. Two side-effects on success:
 //   1. Create a Resend contact (POST /contacts in the new API — Audiences are
@@ -216,7 +216,7 @@ async function fireMetaCapiLead(req: NextRequest, email: string) {
       Date.now() / 3_600_000,
     )}`,
     // The footer form also sits on review links; Meta never gets the token.
-    event_source_url: withoutReviewToken(referer),
+    event_source_url: withoutPrivateToken(referer),
     action_source: "website",
     user_data: userData,
     custom_data: {
