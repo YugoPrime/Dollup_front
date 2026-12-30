@@ -34,7 +34,8 @@ export function websiteSundayBarCopy(now: number): BarCopy | null {
   return {
     lead: `Website Sunday · ${WEBSITE_SUNDAY.percent}% off your order today →`,
     href: "/shop",
-    tail: "Website orders only · toys not included",
+    // The trio's pieces are left out of the 10% (they already carry the trio price).
+    tail: "Website orders only · toys and Babe Trio items not included",
   }
 }
 
@@ -70,10 +71,11 @@ export function orderTotalsRows(
 
 /**
  * The checkout summary's discount rows. `discountTotal` (Medusa
- * discount_total) holds every promotion, the Sunday 10% included, plus the
- * rewards redemption and shipping discounts; with a manual code, the code's
- * row is what is left after those. Items-side rows always add up:
- *   sunday + offers + promo + redeem = listedSubtotal − itemSubtotal
+ * discount_total) holds every promotion, the Sunday 10% and the Babe Trio
+ * included, plus the rewards redemption and shipping discounts; with a manual
+ * code, the code's row is what is left after those. Items-side rows always
+ * add up:
+ *   sunday + trio + offers + promo + redeem = listedSubtotal − itemSubtotal
  */
 export function checkoutDiscountRows(a: {
   listedSubtotal: number
@@ -83,12 +85,15 @@ export function checkoutDiscountRows(a: {
   shippingDiscount: number
   hasManualPromo: boolean
   sunday: number
-}): { sunday: number; offers: number; promo: number } {
+  /** trioSavings(cart) from babe-trio.ts. */
+  trio: number
+}): { sunday: number; trio: number; offers: number; promo: number } {
   const promo = a.hasManualPromo
-    ? Math.max(0, a.discountTotal - a.redeem - a.shippingDiscount - a.sunday)
+    ? Math.max(0, a.discountTotal - a.redeem - a.shippingDiscount - a.sunday - a.trio)
     : 0
   const itemsOff = Math.max(0, a.listedSubtotal - a.itemSubtotal - a.redeem)
   const sunday = Math.min(a.sunday, itemsOff)
-  const offers = Math.max(0, itemsOff - promo - sunday)
-  return { sunday, offers, promo }
+  const trio = Math.min(a.trio, itemsOff - sunday)
+  const offers = Math.max(0, itemsOff - promo - sunday - trio)
+  return { sunday, trio, offers, promo }
 }

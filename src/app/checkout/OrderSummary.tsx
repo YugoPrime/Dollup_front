@@ -18,6 +18,7 @@ import { useAdventNow } from "@/components/advent/useAdventNow";
 import { shippingDoorFree } from "@/lib/advent";
 import { checkoutTotal } from "@/lib/advent-cart";
 import { checkoutDiscountRows, sundaySavings } from "@/lib/website-sunday";
+import { trioSavings } from "@/lib/babe-trio";
 import { formatRs, looksLikeVoucherCode, readCartVoucher, settleVoucher } from "@/lib/gift-voucher";
 import { applyVoucher, removeVoucher, voucherErrorMessage } from "@/lib/gift-voucher-client";
 
@@ -318,6 +319,7 @@ export function OrderSummary({
   );
   const {
     sunday: sundayDiscount,
+    trio: trioDiscount,
     offers: offersDiscount,
     promo: promoDiscount,
   } = checkoutDiscountRows({
@@ -328,6 +330,7 @@ export function OrderSummary({
     shippingDiscount,
     hasManualPromo,
     sunday: sundaySavings(cart),
+    trio: trioSavings(cart),
   });
 
   return (
@@ -391,6 +394,12 @@ export function OrderSummary({
             <div className="flex justify-between text-coral-500">
               <dt>Website Sunday</dt>
               <dd>-{formatPrice(sundayDiscount, currency)}</dd>
+            </div>
+          )}
+          {trioDiscount > 0 && (
+            <div className="flex justify-between text-coral-500">
+              <dt>Babe Trio</dt>
+              <dd>-{formatPrice(trioDiscount, currency)}</dd>
             </div>
           )}
           {offersDiscount > 0 && (

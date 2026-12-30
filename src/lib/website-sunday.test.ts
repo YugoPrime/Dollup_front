@@ -29,7 +29,7 @@ check("Sun 3 Jan 2027", isWebsiteSunday(at("2027-01-03T09:00:00+04:00")), true)
 check("bar copy on a Sunday", websiteSundayBarCopy(at("2026-12-27T09:00:00+04:00")), {
   lead: "Website Sunday · 10% off your order today →",
   href: "/shop",
-  tail: "Website orders only · toys not included",
+  tail: "Website orders only · toys and Babe Trio items not included",
 })
 check("no bar copy on a Monday", websiteSundayBarCopy(at("2026-12-28T09:00:00+04:00")), null)
 
@@ -56,17 +56,37 @@ check("order rows: never negative", orderTotalsRows([{ unit_price: 500, quantity
 
 // Checkout summary rows (review finding: a promo code swallowed the Sunday row).
 check("Sunday + Rs 100 code: own rows", checkoutDiscountRows({
-  listedSubtotal: 975, itemSubtotal: 777, discountTotal: 198, redeem: 0, shippingDiscount: 0, hasManualPromo: true, sunday: 98,
-}), { sunday: 98, offers: 0, promo: 100 })
+  listedSubtotal: 975, itemSubtotal: 777, discountTotal: 198, redeem: 0, shippingDiscount: 0, hasManualPromo: true, sunday: 98, trio: 0,
+}), { sunday: 98, trio: 0, offers: 0, promo: 100 })
 check("Sunday only", checkoutDiscountRows({
-  listedSubtotal: 975, itemSubtotal: 877, discountTotal: 98, redeem: 0, shippingDiscount: 0, hasManualPromo: false, sunday: 98,
-}), { sunday: 98, offers: 0, promo: 0 })
+  listedSubtotal: 975, itemSubtotal: 877, discountTotal: 98, redeem: 0, shippingDiscount: 0, hasManualPromo: false, sunday: 98, trio: 0,
+}), { sunday: 98, trio: 0, offers: 0, promo: 0 })
 check("Sunday + bundle", checkoutDiscountRows({
-  listedSubtotal: 1300, itemSubtotal: 1080, discountTotal: 220, redeem: 0, shippingDiscount: 0, hasManualPromo: false, sunday: 120,
-}), { sunday: 120, offers: 100, promo: 0 })
+  listedSubtotal: 1300, itemSubtotal: 1080, discountTotal: 220, redeem: 0, shippingDiscount: 0, hasManualPromo: false, sunday: 120, trio: 0,
+}), { sunday: 120, trio: 0, offers: 100, promo: 0 })
 check("code + free delivery + rewards, no Sunday", checkoutDiscountRows({
-  listedSubtotal: 1600, itemSubtotal: 1450, discountTotal: 300, redeem: 50, shippingDiscount: 150, hasManualPromo: true, sunday: 0,
-}), { sunday: 0, offers: 0, promo: 100 })
+  listedSubtotal: 1600, itemSubtotal: 1450, discountTotal: 300, redeem: 50, shippingDiscount: 150, hasManualPromo: true, sunday: 0, trio: 0,
+}), { sunday: 0, trio: 0, offers: 0, promo: 100 })
+
+// The Babe Trio (Rs 375 off three pieces listed at Rs 1,375) keeps its own row.
+check("trio only", checkoutDiscountRows({
+  listedSubtotal: 1375, itemSubtotal: 1000, discountTotal: 375, redeem: 0, shippingDiscount: 0, hasManualPromo: false, sunday: 0, trio: 375,
+}), { sunday: 0, trio: 375, offers: 0, promo: 0 })
+check("trio + Body Glue: free delivery is not an item discount", checkoutDiscountRows({
+  listedSubtotal: 2025, itemSubtotal: 1650, discountTotal: 525, redeem: 0, shippingDiscount: 150, hasManualPromo: false, sunday: 0, trio: 375,
+}), { sunday: 0, trio: 375, offers: 0, promo: 0 })
+check("trio + a dress on a Sunday + a Rs 100 code: every row is its own", checkoutDiscountRows({
+  listedSubtotal: 2350, itemSubtotal: 1777, discountTotal: 573, redeem: 0, shippingDiscount: 0, hasManualPromo: true, sunday: 98, trio: 375,
+}), { sunday: 98, trio: 375, offers: 0, promo: 100 })
+check("trio + another automatic offer of Rs 200", checkoutDiscountRows({
+  listedSubtotal: 2350, itemSubtotal: 1775, discountTotal: 575, redeem: 0, shippingDiscount: 0, hasManualPromo: false, sunday: 0, trio: 375,
+}), { sunday: 0, trio: 375, offers: 200, promo: 0 })
+check("trio + rewards: points keep their own row", checkoutDiscountRows({
+  listedSubtotal: 1375, itemSubtotal: 850, discountTotal: 525, redeem: 150, shippingDiscount: 0, hasManualPromo: false, sunday: 0, trio: 375,
+}), { sunday: 0, trio: 375, offers: 0, promo: 0 })
+check("rows never claim more than came off the items", checkoutDiscountRows({
+  listedSubtotal: 1375, itemSubtotal: 1075, discountTotal: 300, redeem: 0, shippingDiscount: 0, hasManualPromo: false, sunday: 0, trio: 375,
+}), { sunday: 0, trio: 300, offers: 0, promo: 0 })
 
 if (!ok) process.exit(1)
 console.log("website-sunday: all checks passed")

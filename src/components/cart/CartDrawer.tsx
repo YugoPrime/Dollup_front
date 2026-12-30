@@ -12,6 +12,7 @@ import { cartHasEssentialsBundle } from "@/lib/essentials-bundle";
 import { adventNowMs, shippingDoorFree, todaysDoor } from "@/lib/advent";
 import { isAdventGiftLine } from "@/lib/advent-cart";
 import { sundaySavings } from "@/lib/website-sunday";
+import { trioSavings } from "@/lib/babe-trio";
 import { lockBodyScroll } from "@/lib/scroll-lock";
 import { AdventBagLine } from "@/components/advent/AdventBagLine";
 import { BreakNotice } from "@/components/BreakNotice";
@@ -43,9 +44,10 @@ export function CartDrawer() {
     0,
   );
   const discountTotal = Math.max(0, subtotal - itemsPayable);
-  // Website Sunday gets its own row; the rest stays under "Offers & gifts".
+  // Website Sunday and the Babe Trio get their own rows; the rest stays under "Offers & gifts".
   const sundayOff = Math.min(discountTotal, sundaySavings(cart));
-  const otherOffers = discountTotal - sundayOff;
+  const trioOff = Math.min(discountTotal - sundayOff, trioSavings(cart));
+  const otherOffers = discountTotal - sundayOff - trioOff;
   const bundleFreeShipping = cartHasEssentialsBundle(items);
 
   // Medusa's free-delivery rule checks the discounted item total.
@@ -333,6 +335,16 @@ export function CartDrawer() {
                       </span>
                       <span className="font-sans text-[15px] font-bold text-coral-500">
                         −{formatPrice(sundayOff, currency)}
+                      </span>
+                    </div>
+                  )}
+                  {trioOff > 0 && (
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="font-sans text-sm font-medium text-coral-500">
+                        Babe Trio
+                      </span>
+                      <span className="font-sans text-[15px] font-bold text-coral-500">
+                        −{formatPrice(trioOff, currency)}
                       </span>
                     </div>
                   )}
