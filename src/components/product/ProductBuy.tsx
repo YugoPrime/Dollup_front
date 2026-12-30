@@ -85,7 +85,7 @@ export function ProductBuy({
       : false,
   });
 
-  // Shared clock: "Ships in 1-2 days" turns into "Ships from Thu 14 Jan" during the break.
+  // Shared clock: "Ships in 1-2 days" turns into "Ships from Wed 13 Jan" during the break.
   const now = useAdventNow(initialNow);
 
   const colorOption = options.find((o) => (o.title ?? "").toLowerCase() === "color");

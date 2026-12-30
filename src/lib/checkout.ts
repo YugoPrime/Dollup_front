@@ -132,7 +132,7 @@ export const DEFAULT_NEXT_DAY_CUTOFF_HOUR = 12;
 // Registered Postage is free on every order placed on these MU calendar days
 // (Rahvi, 31 Dec 2026: free postage for the whole break, 1 to 12 Jan).
 // Medusa gives the discount itself (automatic promotion FREEPOSTAGE, whose
-// campaign runs 1 Jan 00:00 to 12 Jan 23:59 MU); this only makes the site say
+// campaign runs 1 Jan 00:00 MU to 13 Jan 00:00 MU); this only makes the site say
 // "Free" before the option is picked. Express and Rodrigues Postage stay paid.
 //
 // Self-switching: callers compare against the live MU calendar day, so the
@@ -188,7 +188,6 @@ export const BREAK_LAST_HALF_DAY_YMD = "2026-12-31";
 export const BREAK_CLOSED_FROM_YMD = "2027-01-01";
 export const PICKUP_RESUMES_YMD = "2027-01-13";
 export const DELIVERY_RESUMES_YMD = "2027-01-14";
-export const POSTAGE_RESUMES_YMD = "2027-01-13";
 export const PICKUP_RESUMES_LABEL = "Wed 13 Jan";
 export const POSTAGE_RESUMES_LABEL = "Wed 13 Jan";
 export const DELIVERY_RESUMES_LABEL = "Thu 14 Jan";

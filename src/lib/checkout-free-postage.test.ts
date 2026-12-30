@@ -5,6 +5,7 @@
 // The fixtures are written in UTC on purpose: the whole point of these helpers
 // is that they normalise any clock to the Mauritius (UTC+4) calendar day.
 import {
+  breakNoticeActive,
   earliestDeliveryDate,
   freePostageActive,
   isValidDeliveryDate,
@@ -31,13 +32,27 @@ function check(label: string, got: unknown, exp: unknown): void {
 
 // On from MU midnight on 1 Jan through the whole of 12 Jan, off at MU midnight:
 // the same instants the FREEPOSTAGE campaign in Medusa starts
-// (2026-12-31T20:00:00Z) and ends (2027-01-12T19:59:59Z).
+// (2026-12-31T20:00:00Z) and ends (2027-01-12T20:00:00Z, not included).
 check("offer off 23:59 MU on 31 Dec", freePostageActive(dayBefore), false)
 check("offer on 00:00 MU on 1 Jan", freePostageActive(firstMinute), true)
 check("offer on mid-way", freePostageActive(midOffer), true)
 check("offer on 23:59 MU on 12 Jan", freePostageActive(lastMuMinute), true)
 check("offer off 00:00 MU on 13 Jan", freePostageActive(firstMuMinute), false)
 check("October's offer stays over", freePostageActive(launchMorning), false)
+
+// The break notice starts 12 hours before the offer and ends a day after it.
+// In both gaps the bar and the card show, and must not say postage is free:
+// Medusa charges Rs 70 then.
+for (const [label, at] of [
+  ["31 Dec 12:00 MU", new Date("2026-12-31T08:00:00Z")],
+  ["31 Dec 23:59 MU", dayBefore],
+  ["13 Jan 00:00 MU", firstMuMinute],
+  ["13 Jan 23:59 MU", new Date("2027-01-13T19:59:00Z")],
+] as const) {
+  check(`notice on, ${label}`, breakNoticeActive(at), true)
+  check(`offer off, ${label}`, freePostageActive(at), false)
+}
+check("notice and offer both on, 6 Jan", [breakNoticeActive(midOffer), freePostageActive(midOffer)], [true, true])
 
 // Matched on the Medusa option NAME, so pin the names configured in
 // production. Only plain postage is free; Express and Rodrigues stay paid.
