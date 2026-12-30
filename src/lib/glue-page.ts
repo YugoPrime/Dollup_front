@@ -9,7 +9,7 @@ export const GLUE_HERO_IMAGE = "https://cdn.dollupboutique.com/homepage/babe-ess
 
 /**
  * Set when the clip exists; null hides the "See it hold" section.
- * A clip on cdn.dollupboutique.com also needs that host in `media-src` (next.config.ts CSP).
+ * Host the clip on cdn.dollupboutique.com (see ESSENTIALS_VIDEO in essentials-video.ts for why).
  */
 export const GLUE_VIDEO: { src: string; poster: string } | null = null
 

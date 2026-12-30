@@ -38,6 +38,7 @@ import {
 } from "@/lib/search-text";
 import { applyAfterDarkScope, isAfterDark, type AfterDarkScope } from "@/lib/after-dark";
 import { pickExampleCode } from "@/lib/shop-tips";
+import { ESSENTIALS_HANDLES } from "@/lib/essentials-video";
 
 export const SHOP_FACETS_CACHE_TAG = "shop-facets";
 export const PRODUCTS_CACHE_TAG = "products";
@@ -1409,14 +1410,10 @@ async function listHeroDressesUncached(): Promise<HttpTypes.StoreProduct[]> {
   return shuffleAndPick(pool, HERO_TILE_COUNT);
 }
 
-// Babe Essentials products — hand-curated by handle. Order matters: index 0 is
-// the big hero/portrait tile; the rest fill the small tiles + wide bottom.
-// Edit this list to swap which products appear in the home page mosaic.
-const ESSENTIALS_HANDLES = ["is2382", "is1362", "is1361", "is522"];
-
 /**
- * Returns the curated "Babe essentials" products for the home page mosaic.
- * Looks them up by handle, preserving the order in ESSENTIALS_HANDLES.
+ * The products behind the home page's "Babe essentials" questions, looked up by
+ * handle. Which products, and in what order: ESSENTIALS_QUESTIONS in
+ * essentials-video.ts.
  */
 export async function listEssentials(): Promise<HttpTypes.StoreProduct[]> {
   const results = await Promise.all(
