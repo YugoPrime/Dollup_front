@@ -9,11 +9,13 @@ import {
   defaultShade,
   glueAddOn,
   pickVariants,
-  remainingAdds,
+  pieceTitle,
   sectionData,
   shadeOptions,
   sizeOptions,
   toTrioProduct,
+  trioAsk,
+  trioMoves,
   trioOffer,
   trioSavings,
 } from "./babe-trio"
@@ -176,10 +178,42 @@ check("glue at Rs 475: it doesn't", glueAddOn(data({}, 475).glue, 1000), { varia
 check("glue sold out: no tick", glueAddOn(data({ g: 0 }).glue, 1000), null)
 check("no glue: no tick", [glueAddOn(null, 1000), glueAddOn(undefined, 1000)], [null, null])
 
-// ---- adding: a second press only adds what is missing ----
-check("nothing added yet", remainingAdds(["a", "b", "c"], new Set()), ["a", "b", "c"])
-check("one went through", remainingAdds(["a", "b", "c"], new Set(["a"])), ["b", "c"])
-check("all went through", remainingAdds(["a", "b"], new Set(["a", "b"])), [])
+// ---- sizes: never hand out a size she didn't pick ----
+const resized = (rename: (size: string) => string) => {
+  const products = shop()
+  for (const p of products) for (const v of p.variants) for (const o of v.options) {
+    if (o.option.title === "Size" && o.value !== "Free Size") o.value = rename(o.value)
+  }
+  return sectionData(products)
+}
+check("sizes in lower case are still read", pickVariants(resized((x) => x.toLowerCase()).offer!, "Nude", "L/XL"), ["r-n", "b-n-lxl", "t-n"])
+check("sizes written S-M / L-XL: no size can be had, so no card", resized((x) => x.replace("/", "-")).offer, null)
+const withXxl = shop({ "b-n-sm": 0 })
+withXxl[2].variants.push(variant("b-n-xxl", { Color: "Nude", Size: "XXL" }, 450, 9))
+const xxl = sectionData(withXxl).offer!
+check("S/M sold out and an XXL exists: S/M can't be picked", sizeOptions(xxl, "Nude"), [{ size: "S/M", available: false }, { size: "L/XL", available: true }])
+check("...and the XXL is never added for it", pickVariants(xxl, "Nude", "S/M"), null)
+// No shade can be had in all three slots: nothing to sell, so no card.
+const noCommonShade = data({ "r-n": 0, "p-n-sm": 0, "p-n-lxl": 0, "t-b": 0 })
+check("Rabbit Nude out + tape Black out: no offer", noCommonShade.offer, null)
+check("...and no row keeps its tag", noCommonShade.rows.some((r) => r.inTrio), false)
+
+// ---- adding: what a press does, knowing what an earlier press left in the bag before it failed ----
+const none = new Set<string>()
+check("first press: add all three", trioMoves(["a", "b", "c"], none, none), { add: ["a", "b", "c"], drop: [] })
+check("one went in before the failure: add the rest", trioMoves(["a", "b", "c"], new Set(["a"]), new Set(["a"])), { add: ["b", "c"], drop: [] })
+check("she took it out of the bag herself: add it again", trioMoves(["a", "b", "c"], new Set(["a"]), none), { add: ["a", "b", "c"], drop: [] })
+check("she changed size after the failure: same rabbit, the other bra", trioMoves(["a", "b2", "c"], new Set(["a"]), new Set(["a"])), { add: ["b2", "c"], drop: [] })
+check("she changed shade: the pieces of the old shade come out", trioMoves(["x", "y", "z"], new Set(["a", "b"]), new Set(["a", "b", "hers"])), { add: ["x", "y", "z"], drop: ["a", "b"] })
+check("she unticked the glue after it went in", trioMoves(["a", "b", "c"], new Set(["a", "g"]), new Set(["a", "g"])), { add: ["b", "c"], drop: ["g"] })
+check("what she put in the bag herself is never taken out", trioMoves(["a", "b", "c"], none, new Set(["q", "a"])), { add: ["a", "b", "c"], drop: [] })
+
+// ---- naming the piece that could not be added ----
+check(
+  "a piece by its variant",
+  [pieceTitle(all, full.glue, "t-b"), pieceTitle(all, full.glue, "p-n-sm"), pieceTitle(all, full.glue, "g"), pieceTitle(all, full.glue, "nope")],
+  ["Boob Tape", "Adhesive Breast Lift Pads", "Body Glue Roll-On", null],
+)
 
 // ---- the bag ----
 const cart = {
@@ -192,6 +226,9 @@ const cart = {
 }
 check("trio savings: its own codes only, test copies included", trioSavings(cart), 225)
 check("no bag", [trioSavings(null), trioSavings(undefined), trioSavings({ items: null })], [0, 0, 0])
+// The trio price counts once per order: with a trio in the bag, the card asks the listed price for another one.
+check("no trio in the bag: Rs 1,000", trioAsk(all, null), { price: 1000, again: false })
+check("a trio already in the bag: another one is Rs 1,375", trioAsk(all, cart), { price: 1375, again: true })
 
 if (ok) console.log("ALL PASS")
 else process.exit(1)

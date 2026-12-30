@@ -8,9 +8,11 @@ import { useCart } from "@/components/cart/CartProvider";
 import {
   glueAddOn,
   pickVariants,
-  remainingAdds,
+  pieceTitle,
   shadeOptions,
   sizeOptions,
+  trioAsk,
+  trioMoves,
   type BraSize,
   type Shade,
   type TrioOffer,
@@ -85,7 +87,7 @@ export function BabeTrioCard({
   shade: Shade;
   onShade: (s: Shade) => void;
 }) {
-  const { addItem, loading: cartLoading } = useCart();
+  const { cart, addItem, updateItem, removeItem, refreshCart, setOpen, loading: cartLoading } = useCart();
   const titleId = useId();
   // No size is picked for her: a default would send the wrong size to whoever doesn't look.
   const [size, setSize] = useState<BraSize | null>(null);
@@ -95,8 +97,10 @@ export function BabeTrioCard({
   const [added, setAdded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const firstSize = useRef<HTMLInputElement | null>(null);
-  // What went into the bag in an attempt that failed half-way, so the next press only adds the rest.
-  const done = useRef<{ key: string; ids: Set<string> }>({ key: "", ids: new Set() });
+  const message = useRef<HTMLParagraphElement | null>(null);
+  // The variants a press put in the bag before it failed half-way, so the next press adds only the rest (and takes
+  // back what she no longer asks for). Emptied when a press goes through.
+  const left = useRef<Set<string>>(new Set());
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (addedTimer.current) clearTimeout(addedTimer.current);
@@ -105,7 +109,11 @@ export function BabeTrioCard({
   const sizes = sizeOptions(offer, shade);
   const addOn = glueAddOn(glue, offer.price);
   const takesGlue = withGlue && addOn != null;
-  const total = offer.price + (takesGlue ? addOn.price : 0);
+  // The trio price counts once per order: with a trio in the bag, another one is at the listed price, and the
+  // button says so. Not while "Added" shows: that press was the Rs 1,000 one.
+  const ask = trioAsk(offer, cart);
+  const again = ask.again && !adding && !added;
+  const total = (again ? ask.price : offer.price) + (takesGlue ? addOn.price : 0);
 
   const pickShade = (next: Shade) => {
     onShade(next);
@@ -117,6 +125,16 @@ export function BabeTrioCard({
     setSize(next);
     setNeedSize(false);
     setError(null);
+  };
+
+  // A message she must read. Every add opens the bag over the page, so the bag goes out of the way first.
+  const tell = (text: string, bagStays = false) => {
+    setError(text);
+    if (!bagStays) setOpen(false);
+    window.setTimeout(() => {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      message.current?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    }, 80);
   };
 
   const handleAdd = async () => {
@@ -131,28 +149,47 @@ export function BabeTrioCard({
       return;
     }
     const plan = takesGlue ? [...trio, addOn.variantId] : trio;
-    const key = plan.join("|");
-    if (done.current.key !== key) done.current = { key, ids: new Set() };
+    const lines = cart?.items ?? [];
+    const { add, drop } = trioMoves(plan, left.current, new Set(lines.map((i) => i.variant_id ?? "")));
     setError(null);
     setAdding(true);
+    let current: string | null = null;
     try {
       // One after the other: each add reads the bag the previous one left.
-      for (const id of remainingAdds(plan, done.current.ids)) {
+      for (const id of add) {
+        current = id;
         await addItem(id, 1);
-        done.current.ids.add(id);
+        left.current.add(id);
       }
-      done.current = { key: "", ids: new Set() };
+      // Pieces an earlier press left that she no longer asks for (she changed shade, size or the tick) come out.
+      // After the adds, never before: an emptied bag loses its website mark, and the trio price with it.
+      let stuck = false;
+      for (const id of drop) {
+        const line = lines.find((i) => i.variant_id === id);
+        try {
+          if (line) await (line.quantity > 1 ? updateItem(line.id, line.quantity - 1) : removeItem(line.id));
+        } catch {
+          stuck = true;
+        }
+      }
+      left.current = new Set();
       setAdded(true);
       if (addedTimer.current) clearTimeout(addedTimer.current);
       addedTimer.current = setTimeout(() => setAdded(false), 2000);
+      if (stuck) {
+        // A failed removal repaints the bag as it was when she pressed: read it again.
+        await refreshCart().catch(() => {});
+        tell("Your trio is in the bag. An earlier piece could not be taken out: remove it there.", true);
+      }
     } catch (e) {
-      // Nothing went in: say why (a pre-order bag, a sold-out piece). Some went in: they stay, say so.
-      setError(
-        done.current.ids.size === 0
+      // Nothing of ours is in the bag: say why (a pre-order bag, a sold-out piece). Some is: it stays, name what's missing.
+      const piece = current ? pieceTitle(offer, glue, current) : null;
+      tell(
+        left.current.size === 0
           ? e instanceof Error && e.message
             ? e.message
             : "Could not add to bag"
-          : "Could not add everything. Check your bag and try again.",
+          : `Could not add the ${piece ?? "last piece"}. The rest is in your bag: try again, or change your picks.`,
       );
     } finally {
       setAdding(false);
@@ -160,7 +197,8 @@ export function BabeTrioCard({
   };
 
   const busy = adding || cartLoading;
-  const label = busy ? "Adding…" : added ? "Added" : takesGlue ? "Add all four" : "Add the trio";
+  const label = busy ? "Adding…" : added ? "Added" : takesGlue ? "Add all four" : again ? "Add another trio" : "Add the trio";
+  const notice = needSize ? "Pick your bra size" : error;
 
   return (
     <div
@@ -264,9 +302,13 @@ export function BabeTrioCard({
           onClick={handleAdd}
         />
       </div>
-      {/* Always there, so nothing moves when a message appears. */}
-      <p role="alert" className="mt-1.5 min-h-[18px] font-sans text-[13px] font-semibold leading-[18px] text-coral-700">
-        {needSize ? "Pick your bra size" : error}
+      {/* Always there, so nothing moves when a one-line message appears. */}
+      <p
+        ref={message}
+        role="alert"
+        className={`mt-1.5 min-h-[18px] font-sans text-[13px] leading-[18px] ${notice ? "font-semibold text-coral-700" : "text-ink-muted"}`}
+      >
+        {notice ?? (again ? `The trio price counts once per order. Another trio is ${rs(ask.price)}.` : null)}
       </p>
     </div>
   );

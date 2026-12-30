@@ -7,6 +7,7 @@ import {
   TRIO_TEST_CAMPAIGN,
   TRIO_TEST_GROUP,
   buildTrioPromotions,
+  listAllPages,
   sundayRuleState,
   trioDrift,
 } from "./babe-trio-promotion"
@@ -100,6 +101,19 @@ check("switched off, or no longer automatic", trioDrift([inShop[0], inShop[1], {
   "BABE-TRIO-TAPE: not active",
 ])
 check("amounts come back as strings from some routes", trioDrift(inShop.map((p) => ({ ...p, application_method: { ...p.application_method, value: String(p.application_method.value) } })), live.promotions), [])
+
+// ---- reading the shop: every page, not the first one ----
+// The shop holds hundreds of promotions (each abandoned-cart email makes one): the trio's must be found past page 1.
+const rows = Array.from({ length: 250 }, (_, i) => `promo-${i}`)
+const calls: number[] = []
+const page = async (offset: number, limit: number) => { calls.push(offset); return rows.slice(offset, offset + limit) }
+check("250 rows, 100 a page: all of them", (await listAllPages(page)).length, 250)
+check("...asked page after page", calls, [0, 100, 200])
+check("a full last page: one more look, then stop", (await listAllPages(async (o, l) => rows.slice(0, 200).slice(o, o + l))).length, 200)
+check("nothing in the shop", await listAllPages(async () => []), [])
+let looped = ""
+try { await listAllPages(async (_o, l) => rows.slice(0, l)) } catch (e) { looped = e instanceof Error ? e.message : String(e) }
+check("a server that ignores the offset is an error, not an endless loop", looped, "The shop keeps answering with the same page: stopped reading.")
 
 if (ok) console.log("ALL PASS")
 else process.exit(1)

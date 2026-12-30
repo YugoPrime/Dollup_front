@@ -106,3 +106,21 @@ export function trioDrift(live: readonly unknown[], want: readonly TrioPromotion
   }
   return problems
 }
+
+/**
+ * Every row of a paged list, page after page. The shop holds hundreds of promotions (each abandoned-cart email
+ * makes one), so the first page alone can miss the trio's: a "not found" or a "nothing to delete" would then be wrong.
+ * `fetchPage` must return rows in a stable order (ask the API for `order=id`).
+ */
+export async function listAllPages<T>(fetchPage: (offset: number, limit: number) => Promise<T[]>, limit = 100): Promise<T[]> {
+  const out: T[] = []
+  let first: string | null = null
+  for (let offset = 0; ; offset += limit) {
+    const rows = await fetchPage(offset, limit)
+    const head = rows.length ? JSON.stringify(rows[0]) : null
+    if (offset > 0 && head !== null && head === first) throw new Error("The shop keeps answering with the same page: stopped reading.")
+    if (offset === 0) first = head
+    out.push(...rows)
+    if (rows.length < limit) return out
+  }
+}

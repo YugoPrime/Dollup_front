@@ -127,7 +127,29 @@ export function toTrioProduct(p: SourceProduct): TrioProduct {
 
 const sellable = (p: TrioProduct): boolean => p.variants.some((v) => v.inStock)
 
-/** The offer, or null when a slot has nothing to sell (the card is then not shown). */
+type Slots = TrioOffer["slots"]
+const sameText = (a: string | null, b: string | null): boolean => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase()
+/** No size, or one size for everybody: the piece goes with any bra size. */
+const fitsAll = (size: string | null): boolean => size == null || ["free size", "one size"].includes(size.trim().toLowerCase())
+/** A product with real sizes: only the size she picked will do. Any other spelling means "not available", never "close enough". */
+const sized = (p: TrioProduct): boolean => p.variants.some((v) => !fitsAll(v.size))
+
+function pick(slots: Slots, shade: Shade, size: BraSize): string[] | null {
+  const ids: string[] = []
+  for (const slot of slots) {
+    const hit = slot.products
+      .flatMap((p) => p.variants.filter((v) => (sized(p) ? sameText(v.size, size) : true)))
+      .find((v) => v.inStock && v.shade === shade)
+    if (!hit) return null
+    ids.push(hit.id)
+  }
+  return ids
+}
+
+/**
+ * The offer, or null when it can't be sold: a slot with nothing in stock, or no shade and size that all three
+ * slots have (the card is then not shown).
+ */
 export function trioOffer(products: TrioProduct[]): TrioOffer | null {
   const byHandle = new Map(products.map((p) => [p.handle, p]))
   const slots = TRIO_SLOTS.map((slot) => ({
@@ -136,6 +158,7 @@ export function trioOffer(products: TrioProduct[]): TrioOffer | null {
   }))
   const leads = slots.map((s) => s.products.find(sellable))
   if (leads.some((p) => !p)) return null
+  if (!SHADES.some((shade) => BRA_SIZES.some((size) => pick(slots, shade, size)))) return null
   // Live prices: if one of them moves, the card moves with it.
   const full = leads.reduce((sum, p) => sum + (p?.price ?? 0), 0)
   return { slots, full, price: full - TRIO_OFF, save: TRIO_OFF }
@@ -154,22 +177,13 @@ export function sectionData(products: SourceProduct[]): { rows: SectionRow[]; of
   return { rows, offer, glue: trimmed.find((p) => p.handle === GLUE_HANDLE) ?? null }
 }
 
-const isBraSize = (size: string | null): boolean => BRA_SIZES.some((s) => s === size)
-
 /**
  * The three variants to add (rabbit, bra, tape), or null when one can't be had. In each slot the first product with
- * the shade in stock wins; a piece without bra sizes (the Rabbit Bra is Free Size, the tape has none) fits any size.
+ * the shade in stock wins. A piece without sizes (the Rabbit Bra is Free Size, the tape has none) goes with any bra
+ * size; a piece with sizes is only ever added in the size she picked.
  */
 export function pickVariants(offer: TrioOffer, shade: Shade, size: BraSize): string[] | null {
-  const ids: string[] = []
-  for (const slot of offer.slots) {
-    const hit = slot.products
-      .flatMap((p) => p.variants)
-      .find((v) => v.inStock && v.shade === shade && (!isBraSize(v.size) || v.size === size))
-    if (!hit) return null
-    ids.push(hit.id)
-  }
-  return ids
+  return pick(offer.slots, shade, size)
 }
 
 export function sizeOptions(offer: TrioOffer, shade: Shade): { size: BraSize; available: boolean }[] {
@@ -194,13 +208,39 @@ export function glueAddOn(
   return { variantId: v.id, price: v.price, freeDelivery: trioPrice + v.price >= HOME_DELIVERY_FREE_THRESHOLD_MUR }
 }
 
-/** After an add failed half-way: a new press adds only what is not in the bag yet. */
-export function remainingAdds(plan: string[], done: ReadonlySet<string>): string[] {
-  return plan.filter((id) => !done.has(id))
+/**
+ * What a press does to the bag. `left` = the variants an earlier press of the card put in before it failed half-way;
+ * `inBag` = the variants in the bag now. Those still there are not added twice, and those she no longer asks for
+ * (she changed shade, size or the tick since) come out, so the bag ends with the trio she picked, once.
+ * Nothing she put in the bag herself is ever dropped.
+ */
+export function trioMoves(
+  plan: string[],
+  left: ReadonlySet<string>,
+  inBag: ReadonlySet<string>,
+): { add: string[]; drop: string[] } {
+  const still = [...left].filter((id) => inBag.has(id))
+  return { add: plan.filter((id) => !still.includes(id)), drop: still.filter((id) => !plan.includes(id)) }
+}
+
+/** The short name of the piece a variant belongs to ("Boob Tape"), for a message. Null: not one of ours. */
+export function pieceTitle(offer: TrioOffer, glue: TrioProduct | null | undefined, variantId: string): string | null {
+  const products = [...offer.slots.flatMap((s) => s.products), ...(glue ? [glue] : [])]
+  const hit = products.find((p) => p.variants.some((v) => v.id === variantId))
+  return hit ? hit.title.replace(/,.*$/, "") : null
 }
 
 type Adj = { code?: string | null; amount?: number | null }
 type CartLike = { items?: { adjustments?: Adj[] | null }[] | null } | null | undefined
+
+/**
+ * What the card's button asks. The trio price counts once per order, so with a trio already in the bag another one
+ * costs the listed price: the button must say so, not promise Rs 1,000 again.
+ */
+export function trioAsk(offer: TrioOffer, cart: CartLike): { price: number; again: boolean } {
+  const again = trioSavings(cart) > 0
+  return { price: again ? offer.full : offer.price, again }
+}
 
 /** What the trio takes off this bag (item adjustments of its own promotions). */
 export function trioSavings(cart: CartLike): number {

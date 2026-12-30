@@ -19,6 +19,7 @@ import {
   TRIO_TEST_CAMPAIGN,
   TRIO_TEST_GROUP,
   buildTrioPromotions,
+  listAllPages,
   sundayRuleState,
   trioDrift,
 } from "../src/lib/babe-trio-promotion"
@@ -102,11 +103,15 @@ async function login(): Promise<string> {
 const isTestCode = (code: unknown) => typeof code === "string" && code.startsWith(TRIO_CODE_PREFIX) && code.endsWith("-TEST")
 const isLiveCode = (code: unknown) => typeof code === "string" && code.startsWith(TRIO_CODE_PREFIX) && !code.endsWith("-TEST")
 
+/** Every row, not the first page: the shop has more promotions than one page holds. */
+const listAll = (token: string, path: string, key: string, fields: string): Promise<Json[]> =>
+  listAllPages(async (offset, limit) =>
+    asArr((await http("GET", `${path}?limit=${limit}&offset=${offset}&order=id&fields=${encodeURIComponent(fields)}`, { token }))[key]).map(asObj),
+  )
+
 async function readShop(token: string) {
-  const promos = asArr(
-    (await http("GET", `/admin/promotions?limit=200&fields=id,code,is_automatic,type,status,campaign_id,*campaign,*application_method`, { token })).promotions,
-  ).map(asObj)
-  const camps = asArr((await http("GET", `/admin/campaigns?limit=100&fields=id,campaign_identifier`, { token })).campaigns).map(asObj)
+  const promos = await listAll(token, "/admin/promotions", "promotions", "id,code,is_automatic,type,status,campaign_id,*campaign,*application_method")
+  const camps = await listAll(token, "/admin/campaigns", "campaigns", "id,campaign_identifier")
   const groups = asArr((await http("GET", `/admin/customer-groups?name=${TRIO_TEST_GROUP}&fields=id,name`, { token })).customer_groups)
     .map(asObj)
     .filter((g) => g.name === TRIO_TEST_GROUP)
@@ -191,13 +196,26 @@ async function main(): Promise<void> {
     for (const p of shop.tests) { await http("DELETE", `/admin/promotions/${String(p.id)}`, { token }); console.log(`  deleted promotion ${String(p.code)}`) }
     for (const c of shop.testCampaigns) { await http("DELETE", `/admin/campaigns/${String(c.id)}`, { token }); console.log(`  deleted campaign ${TRIO_TEST_CAMPAIGN}`) }
     for (const g of shop.groups) { await http("DELETE", `/admin/customer-groups/${String(g.id)}`, { token }); console.log(`  deleted customer group ${TRIO_TEST_GROUP}`) }
-    console.log("Cleanup done. Cancel any test orders in dollup-admin.")
+    // Read the shop again: say "done" only when the copies are really gone.
+    const after = await readShop(token)
+    if (after.tests.length || after.testCampaigns.length || after.groups.length) {
+      console.error(`NOT clean: ${after.tests.length} test promotion(s), ${after.testCampaigns.length} test campaign(s), ${after.groups.length} tester group(s) still in the shop.`)
+      process.exit(1)
+    }
+    console.log(shop.tests.length || shop.testCampaigns.length || shop.groups.length ? "Cleanup done. Cancel any test orders in dollup-admin." : "Nothing to clean: no test copies in the shop.")
     return
   }
 
   if (mode === "delete") {
     for (const p of shop.live) { await http("DELETE", `/admin/promotions/${String(p.id)}`, { token }); console.log(`  deleted promotion ${String(p.code)}`) }
     for (const c of shop.liveCampaigns) { await http("DELETE", `/admin/campaigns/${String(c.id)}`, { token }); console.log(`  deleted campaign ${TRIO_CAMPAIGN}`) }
+    // Read the shop again: "the price is off" is only true when no trio promotion is left.
+    const after = await readShop(token)
+    if (after.live.length || after.liveCampaigns.length) {
+      console.error(`The trio price is STILL ON: ${after.live.map((p) => String(p.code)).join(", ") || "no promotion"}, ${after.liveCampaigns.length} campaign(s) left in the shop.`)
+      process.exit(1)
+    }
+    if (!shop.live.length && !shop.liveCampaigns.length) console.log("Nothing to delete: the trio was not in the shop.")
     console.log(`The trio price is off. The trio rule on ${SUNDAY_CODE} stays (the backend's code expects it): those products still get no Sunday 10%.`)
     console.log("Take the card off the homepage too, or it promises a price the bag no longer gives.")
     return
