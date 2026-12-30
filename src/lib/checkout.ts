@@ -128,24 +128,28 @@ function addDaysYmd(ymd: string, days: number): string {
 // the concierge promise different things.
 export const DEFAULT_NEXT_DAY_CUTOFF_HOUR = 12;
 
-// ─── Free postage, 18 Oct – 1 Nov 2026 ────────────────────────────────────
-// Registered Postage is free on every order through this MU calendar day.
+// ─── Free postage, 1 – 12 Jan 2027 ────────────────────────────────────────
+// Registered Postage is free on every order placed on these MU calendar days
+// (Rahvi, 31 Dec 2026: free postage for the whole break, 1 to 12 Jan).
 // Medusa gives the discount itself (automatic promotion FREEPOSTAGE, whose
-// campaign ends 23:59 MU the same day); this only makes the site say "Free"
-// before the option is picked. Express and Rodrigues Postage stay paid.
+// campaign runs 1 Jan 00:00 MU to 13 Jan 00:00 MU); this only makes the site say
+// "Free" before the option is picked. Express and Rodrigues Postage stay paid.
 //
-// Self-expiring: callers compare against the live MU calendar day, so the
-// "Free" labels drop on 2 Nov with no deploy. Move this and the campaign end
-// date together, or the site promises a price Medusa won't charge.
-export const FREE_POSTAGE_UNTIL_YMD = "2026-11-01";
+// Self-switching: callers compare against the live MU calendar day, so the
+// "Free" labels show on 1 Jan and drop on 13 Jan with no deploy. Move these
+// and the campaign dates together, or the site promises a price Medusa won't
+// charge. (The first run of this offer was 18 Oct – 1 Nov 2026.)
+export const FREE_POSTAGE_FROM_YMD = "2027-01-01";
+export const FREE_POSTAGE_UNTIL_YMD = "2027-01-12";
 
 /** How the end date is written in customer-facing copy. */
-export const FREE_POSTAGE_UNTIL_LABEL = "1 Nov";
+export const FREE_POSTAGE_UNTIL_LABEL = "12 Jan";
 
-/** True through the last MU calendar day of the offer. */
+/** True from the first to the last MU calendar day of the offer. */
 export function freePostageActive(now: Date = new Date()): boolean {
   const { year, month, day } = muDateParts(now);
-  return fmtYmd(year, month, day) <= FREE_POSTAGE_UNTIL_YMD;
+  const today = fmtYmd(year, month, day);
+  return today >= FREE_POSTAGE_FROM_YMD && today <= FREE_POSTAGE_UNTIL_YMD;
 }
 
 /** Registered Postage (in-stock or pre-order) while the offer runs. */
@@ -165,8 +169,11 @@ export function qualifiesForFreePostage(
 //  - the notice shows from 31 Dec 12:00 to 13 Jan 23:59 MU;
 //  - pick-up at Pereybere resumes Wed 13 Jan. 31 Dec pick-up ("until 12:00")
 //    stays open to orders placed by 30 Dec;
-//  - home delivery and every postage resume Thu 14 Jan. 31 Dec home delivery
-//    stays open to orders placed before the 30 Dec cutoff.
+//  - postage orders are posted Wed 13 Jan, with pick-up (Rahvi, 31 Dec: it
+//    was Thu 14 Jan until then). Postage has no date picker, so this only
+//    changes what the notices say;
+//  - home delivery resumes Thu 14 Jan. 31 Dec home delivery stays open to
+//    orders placed before the 30 Dec cutoff.
 // Self-switching: every caller compares against the live MU clock, so all of
 // it turns on and off with no deploy.
 //
@@ -182,10 +189,11 @@ export const BREAK_CLOSED_FROM_YMD = "2027-01-01";
 export const PICKUP_RESUMES_YMD = "2027-01-13";
 export const DELIVERY_RESUMES_YMD = "2027-01-14";
 export const PICKUP_RESUMES_LABEL = "Wed 13 Jan";
+export const POSTAGE_RESUMES_LABEL = "Wed 13 Jan";
 export const DELIVERY_RESUMES_LABEL = "Thu 14 Jan";
 /** Replaces the "next-day" promise (product page, /shipping) during the notice. */
 export const BREAK_ETA_LINE =
-  "We're on a little break: pick-up from Wed 13 Jan, delivery & postage from Thu 14 Jan.";
+  "We're on a little break: pick-up & postage from Wed 13 Jan, home delivery from Thu 14 Jan.";
 
 const BREAK_SPAN_LABEL = "1–13 Jan";
 const BREAK_START_LABEL = "31 Dec 12:00";
@@ -226,7 +234,7 @@ export function breakDateNote(ymd: string, allowSameDay: boolean): string | null
   return allowSameDay && ymd === BREAK_LAST_HALF_DAY_YMD ? "until 12:00" : null;
 }
 
-/** /shipping rate line during the notice: when delivery or pickup restarts. */
+/** /shipping rate line during the notice: when delivery, pick-up or postage restarts. */
 export function breakTimeframe(
   rateKey: string,
   now: Date = new Date(),
@@ -234,13 +242,19 @@ export function breakTimeframe(
   if (!breakNoticeActive(now)) return null;
   if (rateKey === "home") return `From ${DELIVERY_RESUMES_LABEL}`;
   if (rateKey === "pickup") return `From ${PICKUP_RESUMES_LABEL}`;
+  if (rateKey === "postRegular" || rateKey === "postExpress") {
+    return `From ${POSTAGE_RESUMES_LABEL}`;
+  }
   return null;
 }
 
-/** Desktop product page stock line: "Ships in 1-2 days", or when shipping restarts. */
+/**
+ * Desktop product page stock line: "Ships in 1-2 days", or the first day
+ * anything leaves the shop again (postage and pick-up, a day before delivery).
+ */
 export function inStockShipsLine(now: number | Date = Date.now()): string {
   return breakNoticeActive(now)
-    ? `In stock · Ships from ${DELIVERY_RESUMES_LABEL}`
+    ? `In stock · Ships from ${POSTAGE_RESUMES_LABEL}`
     : "In stock · Ships in 1-2 days";
 }
 

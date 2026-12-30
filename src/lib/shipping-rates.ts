@@ -63,8 +63,8 @@ async function resolveLiveRates(): Promise<Record<string, { amount: number }>> {
 }
 
 /**
- * During the holiday-break notice, home delivery and pickup say when they
- * restart (breakTimeframe) instead of promising next day / "when ready".
+ * During the holiday-break notice, home delivery, pickup and postage say when
+ * they restart (breakTimeframe) instead of promising next day / "when ready".
  */
 export async function getMauritiusRates(now: Date = new Date()): Promise<ShippingRate[]> {
   const [live, cfg] = await Promise.all([resolveLiveRates(), getStoreConfig()]);
