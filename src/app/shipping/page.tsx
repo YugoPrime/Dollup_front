@@ -103,8 +103,9 @@ export default async function ShippingPage() {
       />
 
       {/* Free postage offer. Date-gated and safe to leave in place: the page
-          is ISR with revalidate=300, so it disappears within 5 minutes of the
-          end of 1 Nov without a deploy. */}
+          is ISR with revalidate=300, so it shows and disappears within 5
+          minutes of the offer's first and last day (checkout.ts) without a
+          deploy. */}
       {freePostageActive() && (
         <section className="border-b border-coral-300 bg-blush-100 px-6 py-5 md:px-10">
           <div className="mx-auto max-w-[900px] text-center">

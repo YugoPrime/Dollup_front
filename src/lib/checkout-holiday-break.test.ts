@@ -7,6 +7,7 @@
 // `at` builds a Mauritius wall-clock time (UTC+4), so every fixture reads as
 // the time a customer in Mauritius would see.
 import {
+  BREAK_ETA_LINE,
   breakDateHint,
   breakDateNote,
   breakDateRejection,
@@ -83,10 +84,17 @@ check("no reject 14 Jan", breakDateRejection("2027-01-14", d28, false), null)
 check("timeframe home in window", breakTimeframe("home", at("2026-12-31", 12)), "From Thu 14 Jan")
 check("timeframe pickup in window", breakTimeframe("pickup", at("2026-12-31", 12)), "From Wed 13 Jan")
 check("timeframe home before", breakTimeframe("home", at("2026-12-31", 11, 59)), null)
-check("timeframe post", breakTimeframe("postRegular", at("2027-01-02", 10)), null)
+// Postage goes out with pick-up on Wed 13 Jan (Rahvi, 31 Dec)
+check("timeframe post", breakTimeframe("postRegular", at("2027-01-02", 10)), "From Wed 13 Jan")
+check("timeframe express", breakTimeframe("postExpress", at("2027-01-02", 10)), "From Wed 13 Jan")
+check("timeframe post before", breakTimeframe("postRegular", at("2026-12-31", 11, 59)), null)
+check("timeframe unknown key", breakTimeframe("rodrigues", at("2027-01-02", 10)), null)
+
+// Product page and /shipping line
+check("eta line", BREAK_ETA_LINE, "We're on a little break: pick-up & postage from Wed 13 Jan, home delivery from Thu 14 Jan.")
 
 // Desktop product page stock line (ProductBuy)
-check("ships line 31 Dec 13:00", inStockShipsLine(at("2026-12-31", 13)), "In stock · Ships from Thu 14 Jan")
+check("ships line 31 Dec 13:00", inStockShipsLine(at("2026-12-31", 13)), "In stock · Ships from Wed 13 Jan")
 check("ships line 31 Dec 11:59", inStockShipsLine(at("2026-12-31", 11, 59)), "In stock · Ships in 1-2 days")
 check("ships line 14 Jan 00:00", inStockShipsLine(at("2027-01-14", 0)), "In stock · Ships in 1-2 days")
 
