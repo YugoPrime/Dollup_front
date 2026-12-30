@@ -45,23 +45,34 @@ IS1361 `prod_01KQPN0YQFEWSA0WXYAQX0N4YF`. Body Glue IS2382 `prod_01KQPNE5R0A8JWM
   - three round photos, "The Babe Trio", "All three for Rs 1,000", struck "Rs 1,375", "you save Rs 375";
   - **Shade**: Nude or Black. One pick for all three; the row photos and the card photos follow it. Starts on Nude;
   - **Bra size**: S/M or L/XL. Nothing is picked at the start (my call: a pre-picked size sends wrong sizes). Pressing
-    the button without a size shows "Pick your bra size" at the size choice;
+    the button without a size shows "Pick your bra size" in the card's message line (under the button on a phone)
+    and puts the focus on the first size;
   - a tick, off at the start: "Slipping? Add the Body Glue Roll-On", "+ Rs 650", and "delivery becomes free" only
     when trio price + glue price reaches the free-delivery amount (true from 1 Jan, when the glue is Rs 650 again);
   - the site's Add to Bag pill: "Rs 1,000 · Add the trio"; with the tick "Rs 1,650 · Add all four". While adding:
-    "Adding…", then "Added" and the bag opens.
+    "Adding…", then "Added" and the bag opens;
+  - the trio price counts once per order. With a trio already in the bag the pill reads "Rs 1,375 · Add another
+    trio" and the message line says "The trio price counts once per order. Another trio is Rs 1,375." (added after
+    the review, 31 Dec: the pill must not promise Rs 1,000 for a second trio. Whether a second trio should also be
+    Rs 1,000 is Rahvi's call and would need other price rules.)
 - Photos per shade come from the product's own photos: the one whose file name contains `-nude` or `-black`, else
   the thumbnail. The Body Glue keeps its one photo. The preview that made the board is the visual reference, not code
   to merge: branch `spike/essentials-trio-previews` (worktree `.worktrees/essentials-bundle`, uncommitted),
   `src/components/home/essentials-preview/EssentialsPreview.tsx` (`VariantA`) and `src/app/preview-essentials/page.tsx`
   (photo pick, crops).
 - All numbers come from the live prices: struck price = the three live prices added up, trio price = that sum less
-  Rs 375. A shade or size with no stock can't be picked. If a slot has nothing to sell, the card is not shown and the
-  rows stay. If the glue is sold out, the tick is not shown.
+  Rs 375. A shade or size with no stock can't be picked. If a slot has nothing to sell, or no shade and size can
+  be had in all three slots, the card is not shown and the rows stay. If the glue is sold out, the tick is not shown.
+- A piece that has sizes (the bra, the pads) is only ever added in the size she picked. A size the shop spells
+  another way than S/M or L/XL counts as not available (upper or lower case doesn't matter); it is never swapped
+  for another size.
 - The rabbit slot adds IS520 in the picked shade; if that shade is sold out it adds IS2499 in the picked shade and
   bra size.
-- If one of the adds fails, the card says so ("Could not add everything. Check your bag and try again.") and what
-  was added stays in the bag.
+- If one of the adds fails, the bag closes and the card says which piece ("Could not add the Boob Tape. The rest
+  is in your bag: try again, or change your picks."). What was added stays in the bag. Pressing again adds only what
+  is missing. If she changed shade, size or the tick in between, the pieces from the failed press that she no longer
+  asks for are taken back out (after the new ones are in), so the bag ends with the trio she picked, once. What she
+  put in the bag herself is never removed.
 
 ## The bag and checkout
 - The bag already shows each line at what she pays: Rs 275, Rs 325, Rs 400.
@@ -134,4 +145,6 @@ promotions, Sunday target rule), then `--verify`.
 3. A real bag on the live site with the three products = Rs 1,000. 4. Merge + deploy the storefront. 5. Live checks
 (every script and style file 200, the card works at 390 and 1440).
 The promotions come before the storefront: the other way round, the card would promise a price the bag doesn't give.
-To stop the offer: set the three promotions inactive, then take the card off.
+To stop the offer: take the card off first (revert + deploy, then up to 5 minutes of page cache), then `--delete`.
+The other order leaves the card promising Rs 1,000 while the bag charges Rs 1,375. Only when the price itself is
+wrong and must stop at once: `--delete` first, the card straight after.
