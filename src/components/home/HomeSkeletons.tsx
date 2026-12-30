@@ -38,15 +38,15 @@ export function EssentialsSkeleton() {
     <section className="bg-white py-10 md:py-14">
       <div className="mx-auto max-w-[1100px] px-4 md:px-10">
         <div className="mx-auto mb-6 h-9 w-56 rounded bg-blush-200" />
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-[1.4fr_1fr_1fr] md:gap-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className={`h-[200px] animate-pulse rounded-xl bg-blush-100 ${
-                i === 0 ? "col-span-2 md:col-span-1 md:row-span-2 md:h-auto" : ""
-              }`}
-            />
-          ))}
+        <div className="grid gap-1.5 md:grid-cols-[333px_1fr] md:items-center md:gap-8 lg:gap-14">
+          <div className="aspect-[4/5] animate-pulse rounded-xl bg-blush-100 md:aspect-auto md:h-[592px]" />
+          <div>
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="py-3 md:py-[18px]">
+                <div className="h-16 animate-pulse rounded-[10px] bg-blush-100 md:h-[72px] lg:h-24" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

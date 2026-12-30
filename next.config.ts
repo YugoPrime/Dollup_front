@@ -81,7 +81,7 @@ const contentSecurityPolicyReportOnly = [
   "font-src 'self' data:",
   `connect-src ${connectSrc}`,
   `frame-src ${frameSrc}`,
-  "media-src 'self' data: blob:",
+  "media-src 'self' data: blob: https://cdn.dollupboutique.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
