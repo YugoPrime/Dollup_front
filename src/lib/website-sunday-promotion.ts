@@ -4,6 +4,7 @@
 // dollup-medusa), plus a tester customer-group rule and a short window.
 // Pure: scripts/website-sunday-test.ts sends it.
 import { WEBSITE_RULE, type PromotionRule } from "./advent-promotions"
+import { SUNDAY_TRIO_RULE } from "./babe-trio-promotion"
 import { WEBSITE_SUNDAY } from "./website-sunday"
 
 export const SUNDAY_TEST_CODE = "WEBSITE-SUNDAY-TEST-1"
@@ -37,7 +38,11 @@ export function buildSundayTestCopy(args: {
         target_type: "items",
         allocation: "across",
         value: WEBSITE_SUNDAY.percent,
-        target_rules: [{ attribute: "items.product.categories.id", operator: "ne", values: [args.toysCategoryId] }],
+        // As the live one: no toys, and none of the Babe Trio's products.
+        target_rules: [
+          { attribute: "items.product.categories.id", operator: "ne", values: [args.toysCategoryId] },
+          SUNDAY_TRIO_RULE,
+        ],
       },
     },
   }

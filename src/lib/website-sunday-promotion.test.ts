@@ -34,7 +34,21 @@ check("promotion = the live one + tester group", copy.promotion, {
     target_type: "items",
     allocation: "across",
     value: 10,
-    target_rules: [{ attribute: "items.product.categories.id", operator: "ne", values: ["pcat_toys"] }],
+    target_rules: [
+      { attribute: "items.product.categories.id", operator: "ne", values: ["pcat_toys"] },
+      // The Babe Trio's five products, as in the live promotion.
+      {
+        attribute: "items.product.id",
+        operator: "ne",
+        values: [
+          "prod_01KQPNEG4HP2VQ6AGSTZ10ZBKM",
+          "prod_01M87DYN36ZYYK9A0TZQFSARNM",
+          "prod_01M87DYN9B475NAZ5SBB35NPT9",
+          "prod_01KQPNEH5137C34ZT819XTW7WD",
+          "prod_01KQPN0YQFEWSA0WXYAQX0N4YF",
+        ],
+      },
+    ],
   },
 })
 

@@ -130,6 +130,10 @@ check("tape sold out: rows stay, untagged", noTape.rows.map((r) => [r.ask, r.inT
 const noBra = sectionData(shop().filter((p) => p.handle !== "is2500"))
 check("bra failed to load: no offer, rows stay", [noBra.offer, noBra.rows.map((r) => r.ask)], [null, ["Backless?", "Plunging?", "Slipping?"]])
 check("nothing at all", sectionData([]), { rows: [], offer: null, glue: null })
+check("the offer from trimmed products, in any order", trioOffer(shop().map(toTrioProduct).reverse())?.slots.map((s) => s.products.map((p) => p.handle)), [
+  ["is520", "is2499"], ["is2500"], ["is1361"],
+])
+check("no products: no offer", trioOffer([]), null)
 check("rabbit bra sold out: the row and the price come from the same shape", [
   data({ "r-n": 0, "r-b": 0 }).rows[0].product.handle, data({ "r-n": 0, "r-b": 0 }).offer?.full,
 ], ["is2499", 1375])
