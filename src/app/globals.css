@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 @theme {
+  /* From this width the menu links fit on the logo's row (logo, 7 links, search box, icons need about
+     1,160px). Under it, down to md, the header shows them on a second row. Used as `nav:`. */
+  --breakpoint-nav: 75rem;
   --color-wine-950: #260B14;
   --color-wine-900: #36121D;
   --color-wine-800: #4A1C2B;

@@ -32,7 +32,10 @@ export async function Header() {
     <HeaderShell className="sticky top-0 z-[100] border-b border-blush-400 bg-white">
       <PromoBar initialNow={now} />
 
-      <div className="flex min-h-[72px] items-center gap-3 px-4 md:min-h-[104px] md:gap-6 md:px-8">
+      {/* md up to nav (768-1199px): two rows, the menu links wrap under the logo row, because the links do not
+          fit beside the search box and icons there. From nav (1200px): one row. Keep the two rows under the
+          desktop height (104px): product pages stick their buy panel 140px from the top. */}
+      <div className="flex min-h-[72px] items-center gap-3 px-4 md:min-h-0 md:flex-wrap md:gap-x-6 md:gap-y-0 md:px-8 md:pt-1 nav:min-h-[104px] nav:flex-nowrap nav:pt-0">
         <Link href="/" aria-label="Doll Up Boutique" className="flex shrink-0 items-center">
           <Image
             src="/logo.png"
@@ -41,11 +44,11 @@ export async function Header() {
             height={224}
             loading="eager"
             sizes="(max-width: 768px) 70px, 102px"
-            className="h-[60px] w-auto md:h-[88px]"
+            className="h-[60px] w-auto md:h-[64px] nav:h-[88px]"
           />
         </Link>
 
-        <nav className="hidden flex-1 items-center justify-center gap-7 md:flex">
+        <nav className="hidden items-center justify-center gap-x-5 md:order-last md:flex md:basis-full md:pb-2.5 md:pt-1 lg:gap-x-7 nav:order-none nav:flex-1 nav:py-0">
           {visibleNav.map((link) => (
             <HeaderNavItem key={link.label} link={link} />
           ))}

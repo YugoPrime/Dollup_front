@@ -78,7 +78,7 @@ export function HeaderSearchDesktop({ exampleCode }: { exampleCode: string | nul
     <form
       onSubmit={onSearch}
       data-shop-tip="search"
-      className="hidden max-w-[320px] flex-1 items-center gap-2 rounded-full border border-blush-300 bg-blush-100 px-4 py-2 focus-within:border-coral-500 focus-within:ring-2 focus-within:ring-coral-500/20 md:flex"
+      className="hidden max-w-[420px] flex-1 items-center gap-2 rounded-full border border-blush-300 bg-blush-100 px-4 py-2 focus-within:border-coral-500 focus-within:ring-2 focus-within:ring-coral-500/20 md:mx-auto md:flex nav:mx-0 nav:max-w-[320px]"
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a7773" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
         <circle cx="11" cy="11" r="8" />
